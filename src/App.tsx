@@ -12,13 +12,16 @@ import { MobileNav } from '@/src/components/MobileNav';
 import { ErrorBoundary } from '@/src/components/ErrorBoundary';
 import { Toaster } from '@/components/ui/sonner';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Loader2 } from 'lucide-react';
+import { Loader2, WifiOff } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
 import { getAllMetadataLocal } from '@/src/lib/localDb';
+import { backfillMissingVideoThumbnails } from '@/src/lib/videoThumbnail';
+import { useOnlineStatus } from '@/src/hooks/useOnlineStatus';
 
 export default function App() {
   const { user, loading } = useAuth();
+  const isOnline = useOnlineStatus();
   const [activeTab, setActiveTab] = useState('home');
   const [currentSong, setCurrentSong] = useState<any>(null);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -31,19 +34,58 @@ export default function App() {
       // Sort by creation date descending
       const sorted = localSongs.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
       setSongs(sorted);
+      setCurrentSong((prev: any) => {
+        if (!prev) return prev;
+        const fresh = sorted.find(s => s.id === prev.id);
+        return fresh && fresh.coverUrl !== prev.coverUrl ? fresh : prev;
+      });
+      backfillMissingVideoThumbnails(sorted).then((updated) => {
+        if (updated) {
+          window.dispatchEvent(new CustomEvent('songs-updated'));
+        }
+      }).catch(() => {});
     } catch (err) {
       console.error("Error loading local songs:", err);
     }
   };
 
   useEffect(() => {
-    if (!user) return;
     refreshSongs();
     
     // Listen for custom events when new songs are added
     window.addEventListener('songs-updated', refreshSongs);
-    return () => window.removeEventListener('songs-updated', refreshSongs);
+
+    const handlePlaySongEvent = (e: any) => {
+      if (e.detail) {
+        handlePlay(e.detail);
+      }
+    };
+    const handleNavigateTabEvent = (e: any) => {
+      if (e.detail) {
+        handleTabChange(e.detail);
+      }
+    };
+
+    window.addEventListener('play-song', handlePlaySongEvent);
+    window.addEventListener('navigate-tab', handleNavigateTabEvent);
+
+    return () => {
+      window.removeEventListener('songs-updated', refreshSongs);
+      window.removeEventListener('play-song', handlePlaySongEvent);
+      window.removeEventListener('navigate-tab', handleNavigateTabEvent);
+    };
   }, [user]);
+
+  useEffect(() => {
+    const handleHash = () => {
+      if (window.location.hash === '#library') {
+        setActiveTab('library');
+      }
+    };
+    handleHash();
+    window.addEventListener('hashchange', handleHash);
+    return () => window.removeEventListener('hashchange', handleHash);
+  }, []);
 
   const handlePlay = (song: any) => {
     setCurrentSong(song);
@@ -92,6 +134,14 @@ export default function App() {
   return (
     <ErrorBoundary>
       <div className="flex flex-col h-screen bg-[#0a0a0a] text-zinc-100 overflow-hidden font-sans selection:bg-blue-500/30">
+        {/* Offline Banner indicator */}
+        {!isOnline && (
+          <div className="fixed top-3 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full bg-amber-500/90 backdrop-blur-md px-4 py-1.5 text-xs font-bold text-black shadow-2xl border border-amber-300">
+            <span className="h-2 w-2 rounded-full bg-black animate-pulse" />
+            Modo Offline Ativo — Reproduzindo Arquivos Locais
+          </div>
+        )}
+
         {/* Background Atmosphere */}
         <div className="fixed inset-0 pointer-events-none overflow-hidden z-0">
           <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-blue-600/10 blur-[120px] rounded-full" />

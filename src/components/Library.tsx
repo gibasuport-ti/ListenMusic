@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
-import { Play, MoreHorizontal, Clock, Music2, ListMusic, Trash2, AlertCircle, CheckCircle2, Video, Music as MusicIcon, Search, Image as ImageIcon, Filter, X, Upload as UploadIcon, HardDrive, Download, Loader2, ShieldCheck } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Play, MoreHorizontal, Clock, Music2, ListMusic, Trash2, AlertCircle, CheckCircle2, Video, Music as MusicIcon, Search, Image as ImageIcon, Filter, X, Upload as UploadIcon, HardDrive, Download, Loader2, ShieldCheck, Train } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { collection, query, where, onSnapshot, orderBy, deleteDoc, doc } from 'firebase/firestore';
-import { deleteAudioLocal, deleteMediaLocal, existsAudioLocal, getAllMetadataLocal, saveMetadataLocal, getAllStorageKeys, saveMediaLocal, getMediaLocal } from '@/src/lib/localDb';
+import { deleteAudioLocal, deleteMediaLocal, existsAudioLocal, getAllMetadataLocal, getAudioLocal, saveMetadataLocal, getAllStorageKeys, saveMediaLocal, getMediaLocal } from '@/src/lib/localDb';
+import { backfillMissingVideoThumbnails, extractVideoThumbnail } from '@/src/lib/videoThumbnail';
 import JSZip from 'jszip';
 import { useAuth } from '@/src/hooks/useAuth';
 import { motion, AnimatePresence } from 'motion/react';
@@ -194,6 +195,13 @@ export function Library({ onPlay, currentSong }: { onPlay: (song: any) => void, 
       
       setSongs(sorted);
       setMissingFiles(missingMap);
+      backfillMissingVideoThumbnails(sorted).then((updated) => {
+        if (updated) {
+          getAllMetadataLocal().then((fresh) => {
+            setSongs(fresh.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)));
+          }).catch(() => {});
+        }
+      }).catch(() => {});
     } catch (err) {
       console.error("Error loading library:", err);
     }
@@ -310,6 +318,33 @@ export function Library({ onPlay, currentSong }: { onPlay: (song: any) => void, 
     }
   };
 
+  const handleCaptureVideoCover = async (song: Song) => {
+    if (!song.audioUrl?.startsWith('local://')) return;
+    try {
+      toast.info(`Capturando imagem original de "${song.title}"...`);
+      const mediaId = song.audioUrl.replace('local://', '');
+      const blob = await getAudioLocal(mediaId);
+      if (!blob) {
+        toast.error("Arquivo de vídeo local não encontrado.");
+        return;
+      }
+      const thumbBlob = await extractVideoThumbnail(blob);
+      if (!thumbBlob) {
+        toast.error("Não foi possível capturar o quadro deste formato de vídeo.");
+        return;
+      }
+      const thumbId = `thumb_${mediaId}_${Date.now()}`;
+      await saveMediaLocal(thumbId, thumbBlob);
+      await saveMetadataLocal({ ...song, coverUrl: `local://${thumbId}` });
+      toast.success("Imagem original do vídeo atualizada!");
+      loadSongs();
+      window.dispatchEvent(new CustomEvent('songs-updated'));
+    } catch (err) {
+      console.error("Capture video cover error:", err);
+      toast.error("Erro ao capturar imagem do vídeo.");
+    }
+  };
+
   const handleDelete = async (song: Song) => {
     try {
       // 1. Delete the media itself if it's local
@@ -317,11 +352,12 @@ export function Library({ onPlay, currentSong }: { onPlay: (song: any) => void, 
         const mediaId = song.audioUrl.replace('local://', '');
         await deleteMediaLocal(mediaId);
       }
+      if (song.coverUrl && song.coverUrl.startsWith('local://')) {
+        const coverId = song.coverUrl.replace('local://', '');
+        await deleteMediaLocal(coverId).catch(() => {});
+      }
       
       // 2. ALWAYS delete the metadata by song.id
-      // In deleteMediaLocal, it already deletes from METADATA_STORE using the passed ID.
-      // But if song.id is different from mediaId, we need to be careful.
-      // In this app, localId is used as song.id during upload.
       await deleteMediaLocal(song.id);
       
       toast.success("Item removido com sucesso.");
@@ -340,7 +376,6 @@ export function Library({ onPlay, currentSong }: { onPlay: (song: any) => void, 
   };
 
   useEffect(() => {
-    if (!user) return;
     loadSongs();
     
     window.addEventListener('songs-updated', loadSongs);
@@ -423,7 +458,7 @@ export function Library({ onPlay, currentSong }: { onPlay: (song: any) => void, 
               onClick={() => setShowBackup(!showBackup)}
               className="bg-white/5 hover:bg-white/10 text-white rounded-2xl px-5 py-3 border border-white/5 flex items-center justify-center gap-2 text-sm font-semibold transition-all active:scale-95 cursor-pointer"
             >
-              <HardDrive className="w-4 h-4 text-blue-400" />
+              <HardDrive className="w-4 h-4 text-zinc-400" />
               Backup & Restaurar
             </button>
           </div>
@@ -532,7 +567,7 @@ export function Library({ onPlay, currentSong }: { onPlay: (song: any) => void, 
 
         <div className="py-2">
           {filteredSongs.length > 0 ? (
-            Object.entries(groupedSongs).map(([groupName, groupSongs], groupIndex) => (
+            (Object.entries(groupedSongs) as [string, Song[]][]).map(([groupName, groupSongs], groupIndex) => (
               <div key={groupName} className={groupIndex > 0 ? "mt-8" : ""}>
                 <div className="px-8 py-3 bg-white/5 border-y border-white/5 flex items-center space-x-3">
                   <div className="w-8 h-8 bg-blue-500/20 rounded-lg flex items-center justify-center">
@@ -566,7 +601,11 @@ export function Library({ onPlay, currentSong }: { onPlay: (song: any) => void, 
                           className="w-10 h-10 rounded-lg shadow-lg object-cover border border-white/5 flex-shrink-0"
                           fallback={
                             <div className="w-10 h-10 rounded-lg bg-zinc-800 flex items-center justify-center">
-                              <MusicIcon className="w-4 h-4 text-zinc-600" />
+                              {song.type === 'video' ? (
+                                <Video className="w-4 h-4 text-blue-400/70" />
+                              ) : (
+                                <MusicIcon className="w-4 h-4 text-zinc-600" />
+                              )}
                             </div>
                           }
                         />
@@ -614,15 +653,25 @@ export function Library({ onPlay, currentSong }: { onPlay: (song: any) => void, 
                       </div>
                       
                       <div className="flex items-center justify-center space-x-2">
-                        {!missingFiles[song.id] && song.type !== 'video' && (
+                        {!missingFiles[song.id] && (
                           <div className="flex items-center space-x-1">
-                            <button 
-                              onClick={() => handleSearchCover(song)}
-                              className="text-zinc-500 hover:text-blue-400 p-3 hover:bg-blue-500/10 rounded-full transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 active:scale-95"
-                              title="Buscar capa original na internet"
-                            >
-                              <Search className="w-5 h-5 md:w-3.5 md:h-3.5" />
-                            </button>
+                            {song.type === 'video' && song.source !== 'youtube' ? (
+                              <button 
+                                onClick={() => handleCaptureVideoCover(song)}
+                                className="text-zinc-500 hover:text-blue-400 p-3 hover:bg-blue-500/10 rounded-full transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 active:scale-95"
+                                title="Capturar imagem original do vídeo"
+                              >
+                                <ImageIcon className="w-5 h-5 md:w-3.5 md:h-3.5" />
+                              </button>
+                            ) : song.type !== 'video' ? (
+                              <button 
+                                onClick={() => handleSearchCover(song)}
+                                className="text-zinc-500 hover:text-blue-400 p-3 hover:bg-blue-500/10 rounded-full transition-all opacity-100 md:opacity-0 md:group-hover:opacity-100 active:scale-95"
+                                title="Buscar capa original na internet"
+                              >
+                                <Search className="w-5 h-5 md:w-3.5 md:h-3.5" />
+                              </button>
+                            ) : null}
                             <button 
                               onClick={() => {
                                 setEditingSongId(song.id);

@@ -12,6 +12,7 @@ export default defineConfig(({mode}) => {
       alias: {
         '@': path.resolve(__dirname, '.'),
       },
+      dedupe: ['react', 'react-dom', 'react/jsx-runtime', 'react/jsx-dev-runtime'],
     },
     build: {
       outDir: 'dist',
@@ -25,6 +26,35 @@ export default defineConfig(({mode}) => {
         },
       },
       chunkSizeWarningLimit: 1000,
+    },
+    optimizeDeps: {
+      entries: ['index.html'],
+      include: [
+        'react',
+        'react-dom',
+        'react-dom/client',
+        'react/jsx-runtime',
+        'react/jsx-dev-runtime',
+        '@base-ui/react/scroll-area',
+        '@base-ui/react/button',
+        '@base-ui/react/input',
+        '@base-ui/react/popover',
+        'sonner',
+        'next-themes',
+        'lucide-react',
+        'motion/react',
+        'react-player/youtube',
+        'react-dropzone',
+        'jszip',
+        'idb',
+        'clsx',
+        'tailwind-merge',
+        'class-variance-authority',
+        'firebase/app',
+        'firebase/auth',
+        'firebase/firestore',
+        'firebase/storage',
+      ],
     },
     server: {
       // HMR is disabled in AI Studio via DISABLE_HMR env var.

@@ -7,15 +7,41 @@ interface AuthContextType {
   user: User | null;
   loading: boolean;
   isPremium: boolean;
+  isGuest: boolean;
+  continueAsGuest: () => void;
   loginWithGoogle: () => Promise<void>;
   logout: () => Promise<void>;
   updatePremiumStatus: (status: boolean) => Promise<void>;
 }
 
+const GUEST_STORAGE_KEY = 'listenmusic_offline_guest';
+
+const guestFallbackUser = {
+  uid: 'offline_local_user',
+  displayName: 'Modo Offline (Local)',
+  email: 'offline@listenmusic.local',
+  photoURL: null,
+} as unknown as User;
+
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<User | null>(() => {
+    // If user previously chose offline mode or is currently offline
+    if (typeof window !== 'undefined') {
+      const isSavedGuest = localStorage.getItem(GUEST_STORAGE_KEY) === 'true';
+      if (isSavedGuest || !navigator.onLine) {
+        return guestFallbackUser;
+      }
+    }
+    return null;
+  });
+  const [isGuest, setIsGuest] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem(GUEST_STORAGE_KEY) === 'true' || !navigator.onLine;
+    }
+    return false;
+  });
   const [loading, setLoading] = useState(true);
   const [isPremium, setIsPremium] = useState(false);
 
@@ -23,13 +49,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Safety timeout to prevent infinite loading
     const timeoutId = setTimeout(() => {
       setLoading(false);
-    }, 5000);
+    }, 2500);
 
     const unsubscribe = onAuthStateChanged(auth, (firebaseUser) => {
       clearTimeout(timeoutId);
-      setUser(firebaseUser);
-
       if (firebaseUser) {
+        setUser(firebaseUser);
+        setIsGuest(false);
+        try {
+          localStorage.removeItem(GUEST_STORAGE_KEY);
+        } catch {}
+
         // Sync user data in background
         const syncUser = async () => {
           try {
@@ -57,6 +87,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         };
         syncUser();
       } else {
+        // If not logged in but offline guest mode is active or user is offline
+        const isOfflineNow = typeof window !== 'undefined' && (!navigator.onLine || localStorage.getItem(GUEST_STORAGE_KEY) === 'true');
+        if (isOfflineNow) {
+          setUser(guestFallbackUser);
+          setIsGuest(true);
+        } else {
+          setUser(null);
+          setIsGuest(false);
+        }
         setIsPremium(false);
         setLoading(false);
       }
@@ -65,9 +104,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => unsubscribe();
   }, []);
 
+  const continueAsGuest = () => {
+    try {
+      localStorage.setItem(GUEST_STORAGE_KEY, 'true');
+    } catch {}
+    setIsGuest(true);
+    setUser(guestFallbackUser);
+    setLoading(false);
+  };
+
   const loginWithGoogle = async () => {
     try {
       await signInWithPopup(auth, googleProvider);
+      try {
+        localStorage.removeItem(GUEST_STORAGE_KEY);
+      } catch {}
+      setIsGuest(false);
     } catch (error) {
       console.error("Login error:", error);
       throw error;
@@ -76,6 +128,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     try {
+      try {
+        localStorage.removeItem(GUEST_STORAGE_KEY);
+      } catch {}
+      setIsGuest(false);
+      setUser(null);
       await signOut(auth);
     } catch (error) {
       console.error("Logout error:", error);
@@ -84,7 +141,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const updatePremiumStatus = async (status: boolean) => {
-    if (!user) return;
+    if (!user || isGuest) return;
     try {
       const userRef = doc(db, 'users', user.uid);
       await setDoc(userRef, { isPremium: status }, { merge: true });
@@ -95,7 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, isPremium, loginWithGoogle, logout, updatePremiumStatus }}>
+    <AuthContext.Provider value={{ user, loading, isPremium, isGuest, continueAsGuest, loginWithGoogle, logout, updatePremiumStatus }}>
       {children}
     </AuthContext.Provider>
   );

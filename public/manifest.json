@@ -1,0 +1,49 @@
+{
+  "id": "/",
+  "name": "ListenMusic - Player Offline & Metrô",
+  "short_name": "ListenMusic",
+  "description": "Baixe e assista a vídeos e músicas offline no metrô, viagens ou sem conexão.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0a0a",
+  "theme_color": "#0a0a0a",
+  "categories": ["music", "entertainment", "video", "utilities"],
+  "icons": [
+    {
+      "src": "./pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Modo Metrô Offline",
+      "short_name": "Metrô",
+      "description": "Acesse seus vídeos baixados para o metrô",
+      "url": "./#metro",
+      "icons": [{ "src": "./pwa-192x192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Sua Biblioteca",
+      "short_name": "Biblioteca",
+      "description": "Veja todas as músicas e mídias salvas",
+      "url": "./#library",
+      "icons": [{ "src": "./pwa-192x192.png", "sizes": "192x192" }]
+    }
+  ]
+}

@@ -84,19 +84,22 @@ export function Slider({
         max={max}
         step={step}
         value={localValue}
+        disabled={disabled}
         onChange={handleChange}
         onMouseUp={handleMouseUp}
         onTouchEnd={handleMouseUp}
         onBlur={handleMouseUp}
         className={cn(
-          "absolute cursor-pointer opacity-0 z-20",
-          orientation === "horizontal" ? "w-full h-full" : "w-[200px] h-6"
+          "absolute opacity-0 z-20 touch-none",
+          disabled ? "cursor-not-allowed" : "cursor-pointer",
+          orientation === "horizontal" ? "w-full h-full" : "w-36 h-8"
         )}
         style={
           orientation === "vertical" 
             ? { 
                 transform: "rotate(-90deg)", 
-                width: "192px", // Fixed width to cover vertical area (roughly h-48)
+                width: "144px",
+                height: "32px",
                 position: "absolute"
               } 
             : {}

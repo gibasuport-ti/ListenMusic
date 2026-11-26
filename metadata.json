@@ -1,6 +1,6 @@
 {
   "name": "ListenMusic",
-  "description": "Um aplicativo completo estilo Spotify com upload de músicas locais, busca no YouTube, autenticação Google e interface moderna.",
+  "description": "Aplicativo completo de música e vídeos 100% offline, upload local, conversor e downloader do YouTube, equalizador profissional e cache PWA.",
   "requestFramePermissions": ["autoplay"],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API",

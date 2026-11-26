@@ -1,22 +1,35 @@
-import { Play, Clock, Sparkles, Music, Video, Music as MusicIcon } from 'lucide-react';
+import { Play, Clock, Sparkles, Music, Video, Music as MusicIcon, Smartphone, Youtube, FileCode } from 'lucide-react';
 import { motion } from 'motion/react';
 import { cn } from '@/src/lib/utils';
 import { LocalImage } from './LocalImage';
+import { PWAInstallButton } from './PWAInstallButton';
+import { downloadStandaloneHtml } from '@/src/lib/downloadHtml';
 
 export function Home({ songs, onPlay }: { songs: any[], onPlay: (song: any) => void }) {
   return (
-    <div className="p-4 md:p-10 space-y-12">
+    <div className="p-4 md:p-10 space-y-10">
       <header className="flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-0">
         <div>
           <h1 className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-2 text-center md:text-left">Bem-vindo de volta</h1>
-          <p className="text-zinc-500 font-medium text-center md:text-left">Sua biblioteca pessoal em destaque.</p>
+          <p className="text-zinc-500 font-medium text-center md:text-left">Sua biblioteca de músicas, vídeos e downloads em destaque.</p>
         </div>
-        <div className="flex items-center justify-center md:justify-start space-x-2 text-zinc-400 bg-white/5 px-4 py-2 rounded-full border border-white/5 mx-auto md:mx-0 w-fit">
-          <Clock className="w-4 h-4" />
-          <span className="text-xs font-semibold">Sua Coleção</span>
+        <div className="flex flex-wrap items-center justify-center gap-3 mx-auto md:mx-0">
+          <PWAInstallButton compact />
+          <button
+            type="button"
+            onClick={downloadStandaloneHtml}
+            className="flex items-center space-x-2 text-zinc-200 bg-white/5 hover:bg-white/10 px-4 py-2 rounded-full border border-white/10 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <FileCode className="w-4 h-4 text-blue-400" />
+            <span>HTML (APK)</span>
+          </button>
+          <div className="flex items-center space-x-2 text-zinc-400 bg-white/5 px-4 py-2 rounded-full border border-white/5 w-fit">
+            <Clock className="w-4 h-4" />
+            <span className="text-xs font-semibold">Sua Coleção</span>
+          </div>
         </div>
       </header>
-      
+
       <section>
         <div className="flex items-center space-x-3 mb-8">
           <div className="w-8 h-8 bg-blue-600/20 rounded-lg flex items-center justify-center">
@@ -51,7 +64,11 @@ export function Home({ songs, onPlay }: { songs: any[], onPlay: (song: any) => v
                     className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                     fallback={
                       <div className="w-full h-full flex items-center justify-center bg-zinc-800">
-                        <MusicIcon className="w-8 h-8 text-zinc-600" />
+                        {item.type === 'video' ? (
+                          <Video className="w-8 h-8 text-blue-400/70" />
+                        ) : (
+                          <MusicIcon className="w-8 h-8 text-zinc-600" />
+                        )}
                       </div>
                     }
                   />

@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { getMediaLocal } from '@/src/lib/localDb';
 
 interface LocalImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   src?: string;
   fallback?: React.ReactNode;
+  className?: string;
 }
 
 export function LocalImage({ src, fallback, ...props }: LocalImageProps) {
@@ -11,23 +12,33 @@ export function LocalImage({ src, fallback, ...props }: LocalImageProps) {
   const [error, setError] = useState(false);
 
   useEffect(() => {
-    if (!src) return;
+    let active = true;
+    let createdBlobUrl: string | null = null;
+
+    if (!src) {
+      setObjectUrl(null);
+      setError(false);
+      return;
+    }
 
     if (src.startsWith('local://')) {
+      setObjectUrl(null);
+      setError(false);
       const loadLocal = async () => {
         try {
           const id = src.replace('local://', '');
           const blob = await getMediaLocal(id);
+          if (!active) return;
           if (blob) {
-            const url = URL.createObjectURL(blob);
-            setObjectUrl(url);
+            createdBlobUrl = URL.createObjectURL(blob);
+            setObjectUrl(createdBlobUrl);
             setError(false);
           } else {
             setError(true);
           }
         } catch (err) {
           console.error("LocalImage resolution failed:", err);
-          setError(true);
+          if (active) setError(true);
         }
       };
       loadLocal();
@@ -37,8 +48,9 @@ export function LocalImage({ src, fallback, ...props }: LocalImageProps) {
     }
 
     return () => {
-      if (src?.startsWith('local://') && objectUrl) {
-        URL.revokeObjectURL(objectUrl);
+      active = false;
+      if (createdBlobUrl) {
+        URL.revokeObjectURL(createdBlobUrl);
       }
     };
   }, [src]);
@@ -51,7 +63,13 @@ export function LocalImage({ src, fallback, ...props }: LocalImageProps) {
     <img 
       src={objectUrl || undefined} 
       {...props} 
-      onError={() => setError(true)}
+      onError={() => {
+        if (objectUrl && objectUrl.includes('/maxresdefault.jpg')) {
+          setObjectUrl(objectUrl.replace('/maxresdefault.jpg', '/hqdefault.jpg'));
+          return;
+        }
+        setError(true);
+      }}
     />
   );
 }

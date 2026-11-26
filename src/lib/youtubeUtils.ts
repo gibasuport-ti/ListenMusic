@@ -53,6 +53,18 @@ export function getCleanNoAdYouTubeUrl(input: string): string {
 }
 
 /**
+ * Transforms any YouTube URL into a clean, standard watch URL (removes tracking params).
+ * Example: https://www.youtube.com/watch?v=dQw4w9WgXcQ&si=123 -> https://www.youtube.com/watch?v=dQw4w9WgXcQ
+ */
+export function getStandardYouTubeUrl(input: string): string {
+  const videoId = extractYouTubeVideoId(input);
+  if (videoId) {
+    return `https://www.youtube.com/watch?v=${videoId}`;
+  }
+  return input;
+}
+
+/**
  * Sanitizes a YouTube input URL and returns status information.
  */
 export function sanitizeYouTubeInput(url: string): {
@@ -74,7 +86,7 @@ export function sanitizeYouTubeInput(url: string): {
   }
 
   return {
-    cleanUrl: `https://www.youtube-nocookie.com/embed/${videoId}`,
+    cleanUrl: `https://www.youtube.com/watch?v=${videoId}`,
     videoId,
     hadTracking,
     isValid: true

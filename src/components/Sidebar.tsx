@@ -1,9 +1,11 @@
-import { Home, Library, PlusSquare, Heart, LogOut, Music, Crown, Youtube, Sliders } from 'lucide-react';
+import { Home, Library, PlusSquare, Heart, LogOut, Music, Crown, Youtube, Sliders, FileCode } from 'lucide-react';
 import { useAuth } from '@/src/hooks/useAuth';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/src/lib/utils';
 import { useState } from 'react';
 import { PremiumModal } from './PremiumModal';
+import { PWAInstallButton } from './PWAInstallButton';
+import { downloadStandaloneHtml } from '@/src/lib/downloadHtml';
 
 interface SidebarProps {
   activeTab: string;
@@ -79,20 +81,37 @@ export function Sidebar({ activeTab, setActiveTab, className, id }: SidebarProps
         )}
 
         <div className="px-2">
+          <PWAInstallButton className="w-full justify-center mb-4 text-xs" />
+          <button
+            type="button"
+            onClick={downloadStandaloneHtml}
+            className="w-full flex items-center justify-center gap-2 mb-4 px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-200 text-xs font-semibold transition-all cursor-pointer"
+          >
+            <FileCode className="w-4 h-4 text-blue-400" />
+            <span>Baixar HTML (APK)</span>
+          </button>
           <h3 className="text-[10px] font-bold text-zinc-500 uppercase tracking-widest mb-4 text-center">Sua Conta</h3>
           <div className="flex items-center space-x-3 p-2 rounded-xl bg-white/5 border border-white/5">
-            <img 
-              src={user?.photoURL || undefined} 
-              alt="" 
-              className="w-8 h-8 rounded-lg object-cover border border-white/10"
-            />
+            {user?.photoURL ? (
+              <img 
+                src={user.photoURL} 
+                alt="" 
+                className="w-8 h-8 rounded-lg object-cover border border-white/10"
+              />
+            ) : (
+              <div className="w-8 h-8 rounded-lg bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                <Music className="w-4 h-4" />
+              </div>
+            )}
             <div className="flex flex-col truncate">
-              <span className="text-xs font-semibold text-white truncate">{user?.displayName}</span>
+              <span className="text-xs font-semibold text-white truncate">
+                {user?.displayName || 'Modo Offline (Local)'}
+              </span>
               <span className={cn(
                 "text-[10px] truncate font-bold",
-                isPremium ? "text-yellow-500" : "text-zinc-500"
+                user?.uid === 'offline_local_user' ? "text-emerald-400" : isPremium ? "text-yellow-500" : "text-zinc-500"
               )}>
-                {isPremium ? '💎 Premium User' : 'Standard Plan'}
+                {user?.uid === 'offline_local_user' ? '🟢 Modo Offline Ativo' : isPremium ? '💎 Premium User' : 'Standard Plan'}
               </span>
             </div>
           </div>

@@ -5,7 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { db, handleFirestoreError, OperationType } from '@/src/lib/firebase';
 import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { saveAudioLocal, saveMetadataLocal } from '@/src/lib/localDb';
+import { saveAudioLocal, saveMediaLocal, saveMetadataLocal } from '@/src/lib/localDb';
+import { extractVideoThumbnail } from '@/src/lib/videoThumbnail';
 import { useAuth } from '@/src/hooks/useAuth';
 import { toast } from 'sonner';
 import { motion, AnimatePresence } from 'motion/react';
@@ -41,7 +42,7 @@ export function Upload() {
       'video/*': ['.mp4', '.mkv', '.avi', '.webm', '.mov', '.wmv']
     },
     multiple: isPremium
-  });
+  } as any);
 
   const handleUpload = async () => {
     if (files.length === 0) {
@@ -85,12 +86,24 @@ export function Upload() {
         setUploadStatus("Processando metadados...");
         const fileNameNoExt = file.name.replace(/\.[^/.]+$/, "");
         
-        let coverUrl = `https://picsum.photos/seed/${localId}/400/400`;
+        let coverUrl = '';
         let artist = 'Arquivo Local';
         let cleanTitle = fileNameNoExt;
         let album = folderName || 'Single';
 
-        if (!isVideo) {
+        if (isVideo) {
+          try {
+            setUploadStatus("Extraindo miniatura do vídeo...");
+            const thumbBlob = await extractVideoThumbnail(file);
+            if (thumbBlob) {
+              const thumbId = `thumb_${localId}`;
+              await saveMediaLocal(thumbId, thumbBlob);
+              coverUrl = `local://${thumbId}`;
+            }
+          } catch (thumbErr) {
+            console.warn("Video thumbnail extraction skipped:", thumbErr);
+          }
+        } else {
           try {
             const searchQuery = fileNameNoExt
               .replace(/\[.*?\]/g, '')
@@ -276,7 +289,7 @@ export function Upload() {
                           directory=""
                           onChange={(e) => {
                             if (e.target.files) {
-                              const filesArray = Array.from(e.target.files);
+                              const filesArray = Array.from(e.target.files) as File[];
                               const validFiles = filesArray.filter(f => f.size <= 500 * 1024 * 1024);
                               if (validFiles.length > 0) {
                                 if (!isPremium && validFiles.length > 1) {
