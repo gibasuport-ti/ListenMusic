@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>ListenMusic Player</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      overflow: hidden;
+    }
+    iframe {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <div id="host" style="width:100%;height:100%;"></div>
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      var rawId = (params.get('v') || '').trim();
+      var autoplay = params.get('autoplay') === '0' ? '0' : '1';
+      if (!/^[\w-]{11}$/.test(rawId)) {
+        try {
+          window.parent.postMessage(JSON.stringify({ event: 'onError', info: 100 }), '*');
+        } catch (e) {}
+        return;
+      }
+
+      var encOrigin = encodeURIComponent(window.location.origin);
+      var src = 'https://www.youtube.com/embed/' + rawId +
+        '?autoplay=' + autoplay +
+        '&controls=1&enablejsapi=1&playsinline=1&rel=0&origin=' + encOrigin;
+
+      var iframe = document.createElement('iframe');
+      iframe.id = 'yt-inner';
+      iframe.src = src;
+      iframe.setAttribute('referrerpolicy', 'strict-origin-when-cross-origin');
+      iframe.setAttribute('allow', 'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen');
+      iframe.setAttribute('allowfullscreen', 'true');
+      document.getElementById('host').appendChild(iframe);
+
+      iframe.onload = function () {
+        try {
+          window.parent.postMessage(JSON.stringify({ event: 'lmBridgeLoaded', id: rawId }), '*');
+          if (iframe.contentWindow) {
+            iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
+          }
+        } catch (e) {}
+      };
+
+      window.addEventListener('message', function (ev) {
+        if (ev.source === window.parent) {
+          if (iframe.contentWindow) {
+            try { iframe.contentWindow.postMessage(ev.data, '*'); } catch (e) {}
+          }
+          return;
+        }
+        if (iframe.contentWindow && ev.source === iframe.contentWindow) {
+          try { window.parent.postMessage(ev.data, '*'); } catch (e) {}
+        }
+      });
+    })();
+  </script>
+</body>
+</html>

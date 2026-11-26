@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a" />
+      <stop offset="50%" stop-color="#1e1b4b" />
+      <stop offset="100%" stop-color="#2563eb" />
+    </linearGradient>
+    <linearGradient id="neonGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8" />
+      <stop offset="100%" stop-color="#a855f7" />
+    </linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="16" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+  </defs>
+  
+  <!-- App Background (Squircle) -->
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  
+  <!-- Outer Ring / Metro Wave -->
+  <circle cx="256" cy="256" r="190" fill="none" stroke="url(#neonGrad)" stroke-width="8" stroke-dasharray="16 12" opacity="0.4" />
+  
+  <!-- Subtle Glow Layer -->
+  <circle cx="256" cy="256" r="140" fill="#3b82f6" opacity="0.12" filter="url(#glow)" />
+  
+  <!-- Musical Note & Subway Metro Offline Emblem -->
+  <g fill="none" stroke="url(#neonGrad)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)">
+    <!-- Musical Note -->
+    <path d="M200 340 V170 L350 130 V300" />
+    <path d="M200 230 L350 190" />
+  </g>
+  
+  <!-- Note Heads (Filled) -->
+  <circle cx="160" cy="340" r="42" fill="#38bdf8" />
+  <circle cx="310" cy="300" r="42" fill="#a855f7" />
+  
+  <!-- Offline / Download Arrow Accent at bottom right -->
+  <circle cx="380" cy="380" r="48" fill="#10b981" />
+  <path d="M380 358 V394 M366 380 L380 394 L394 380" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+</svg>
