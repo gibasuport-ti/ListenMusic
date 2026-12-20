@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <title>ListenMusic TV</title>
+  <style>
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      overflow: hidden;
+    }
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      height: 100dvh;
+      background: #000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #tv-video, #tv-yt {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+      background: #000;
+      object-fit: contain;
+    }
+    .hidden { display: none !important; }
+    #idle {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 14px;
+      padding: 32px;
+      max-width: 560px;
+    }
+    .brand {
+      width: 72px;
+      height: 72px;
+      border-radius: 22px;
+      background: #2563eb;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 20px 50px rgba(37, 99, 235, 0.35);
+    }
+    #hud {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 28px 36px;
+      background: linear-gradient(transparent, rgba(0, 0, 0, 0.85));
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+    }
+    #hud.visible { opacity: 1; }
+    #hud-title {
+      font-size: clamp(20px, 3vw, 34px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 0;
+    }
+    #hud-artist {
+      font-size: clamp(13px, 1.5vw, 18px);
+      color: #a1a1aa;
+      margin: 4px 0 0;
+    }
+    #hud-badge {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: #34d399;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      padding: 6px 12px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <div id="idle">
+      <div class="brand">
+        <svg xmlns="http://www.w3.org/2000/svg" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      </div>
+      <div style="font-size:28px;font-weight:900;letter-spacing:-0.03em;">ListenMusic TV</div>
+      <div style="font-size:15px;color:#a1a1aa;">Pronto para receber vídeo e áudio diretamente do aplicativo.</div>
+    </div>
+    <video id="tv-video" class="hidden" playsinline autoplay></video>
+    <div id="tv-yt" class="hidden"></div>
+  </div>
+  <div id="hud">
+    <div style="min-width:0;">
+      <h1 id="hud-title">ListenMusic</h1>
+      <p id="hud-artist">Transmitindo pelo aplicativo</p>
+    </div>
+    <span id="hud-badge">Conectado</span>
+  </div>
+
+  <script>
+    (function () {
+      var videoEl = document.getElementById('tv-video');
+      var ytHost = document.getElementById('tv-yt');
+      var idleEl = document.getElementById('idle');
+      var hudEl = document.getElementById('hud');
+      var hudTitle = document.getElementById('hud-title');
+      var hudArtist = document.getElementById('hud-artist');
+      var mode = 'idle'; // idle | video | youtube
+      var hudTimer = null;
+      var connections = [];
+
+      function showHud(autoHideMs) {
+        hudEl.classList.add('visible');
+        if (hudTimer) clearTimeout(hudTimer);
+        if (autoHideMs > 0) {
+          hudTimer = setTimeout(function () {
+            hudEl.classList.remove('visible');
+          }, autoHideMs);
+        }
+      }
+
+      function broadcast(payload) {
+        var msg = JSON.stringify(payload);
+        connections.forEach(function (c) {
+          try {
+            if (c.state === 'connected') c.send(msg);
+          } catch (e) {}
+        });
+      }
+
+      function loadMedia(data) {
+        if (!data) return;
+        hudTitle.textContent = data.title || 'ListenMusic';
+        hudArtist.textContent = data.artist || 'Transmitindo pelo aplicativo';
+        idleEl.classList.add('hidden');
+        showHud(4500);
+
+        if (data.videoId && /^[\w-]{11}$/.test(data.videoId)) {
+          mode = 'youtube';
+          try {
+            videoEl.pause();
+            videoEl.removeAttribute('src');
+            videoEl.load();
+          } catch (e) {}
+          videoEl.classList.add('hidden');
+          ytHost.classList.remove('hidden');
+          var encOrigin = encodeURIComponent(window.location.origin);
+          var startSec = Math.max(0, Math.floor(Number(data.currentTime) || 0));
+          var src = 'https://www.youtube.com/embed/' + data.videoId +
+            '?autoplay=1&controls=1&enablejsapi=1&playsinline=1&rel=0&start=' + startSec +
+            '&origin=' + encOrigin;
+          ytHost.innerHTML = '<iframe id="tv-yt-iframe" src="' + src +
+            '" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:100%;border:0;display:block;" ' +
+            'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>';
+          var iframe = document.getElementById('tv-yt-iframe');
+          if (iframe) {
+            iframe.onload = function () {
+              try {
+                iframe.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*');
+              } catch (e) {}
+            };
+          }
+          broadcast({ event: 'loaded', mode: 'youtube', videoId: data.videoId });
+        } else if (data.mediaUrl && /^https?:\/\//i.test(data.mediaUrl)) {
+          mode = 'video';
+          ytHost.innerHTML = '';
+          ytHost.classList.add('hidden');
+          videoEl.classList.remove('hidden');
+          videoEl.src = data.mediaUrl;
+          videoEl.currentTime = Math.max(0, Number(data.currentTime) || 0);
+          videoEl.volume = typeof data.volume === 'number' ? Math.max(0, Math.min(1, data.volume)) : 1;
+          videoEl.muted = Boolean(data.muted);
+          videoEl.play().catch(function () {});
+          broadcast({ event: 'loaded', mode: 'video' });
+        }
+      }
+
+      function sendYtCmd(func, args) {
+        var iframe = document.getElementById('tv-yt-iframe');
+        if (!iframe || !iframe.contentWindow) return;
+        try {
+          iframe.contentWindow.postMessage(JSON.stringify({
+            event: 'command',
+            func: func,
+            args: args || []
+          }), '*');
+        } catch (e) {}
+      }
+
+      function handleCommand(raw) {
+        var cmd = null;
+        try {
+          cmd = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        } catch (e) {
+          return;
+        }
+        if (!cmd || !cmd.type) return;
+
+        if (cmd.type === 'load') {
+          loadMedia(cmd);
+        } else if (cmd.type === 'play') {
+          if (mode === 'youtube') sendYtCmd('playVideo');
+          else if (mode === 'video') videoEl.play().catch(function () {});
+          showHud(2500);
+        } else if (cmd.type === 'pause') {
+          if (mode === 'youtube') sendYtCmd('pauseVideo');
+          else if (mode === 'video') videoEl.pause();
+          showHud(0);
+        } else if (cmd.type === 'seek' && typeof cmd.time === 'number') {
+          if (mode === 'youtube') sendYtCmd('seekTo', [cmd.time, true]);
+          else if (mode === 'video') videoEl.currentTime = Math.max(0, cmd.time);
+        } else if (cmd.type === 'volume' && typeof cmd.volume === 'number') {
+          var v = Math.max(0, Math.min(1, cmd.volume));
+          if (mode === 'youtube') {
+            if (cmd.muted || v === 0) sendYtCmd('mute');
+            else {
+              sendYtCmd('unMute');
+              sendYtCmd('setVolume', [Math.round(v * 100)]);
+            }
+          } else if (mode === 'video') {
+            videoEl.muted = Boolean(cmd.muted);
+            videoEl.volume = v;
+          }
+        } else if (cmd.type === 'stop') {
+          mode = 'idle';
+          ytHost.innerHTML = '';
+          ytHost.classList.add('hidden');
+          try {
+            videoEl.pause();
+            videoEl.removeAttribute('src');
+            videoEl.load();
+          } catch (e) {}
+          videoEl.classList.add('hidden');
+          idleEl.classList.remove('hidden');
+          hudEl.classList.remove('visible');
+        }
+      }
+
+      // Check URL params so receiver works immediately on presentation launch
+      var params = new URLSearchParams(window.location.search);
+      var initVid = (params.get('v') || '').trim();
+      var initUrl = (params.get('url') || '').trim();
+      if (initVid || initUrl) {
+        loadMedia({
+          videoId: initVid || undefined,
+          mediaUrl: initUrl || undefined,
+          title: params.get('title') || 'ListenMusic',
+          artist: params.get('artist') || 'Transmitindo pelo aplicativo',
+          currentTime: Number(params.get('t') || 0)
+        });
+      }
+
+      // Listen for W3C Presentation API connections
+      function bindConnection(conn) {
+        connections.push(conn);
+        conn.onmessage = function (ev) {
+          handleCommand(ev.data);
+        };
+        conn.onclose = function () {
+          connections = connections.filter(function (c) { return c !== conn; });
+        };
+        try { conn.send(JSON.stringify({ event: 'ready' })); } catch (e) {}
+      }
+
+      if (navigator.presentation && navigator.presentation.receiver && navigator.presentation.receiver.connectionList) {
+        navigator.presentation.receiver.connectionList.then(function (list) {
+          list.connections.forEach(bindConnection);
+          list.onconnectionavailable = function (ev) {
+            bindConnection(ev.connection);
+          };
+        }).catch(function () {});
+      }
+
+      // Sync video progress back to controller
+      videoEl.addEventListener('timeupdate', function () {
+        if (mode === 'video' && videoEl.duration) {
+          broadcast({ event: 'progress', currentTime: videoEl.currentTime, duration: videoEl.duration });
+        }
+      });
+      videoEl.addEventListener('ended', function () {
+        broadcast({ event: 'ended' });
+      });
+    })();
+  </script>
+</body>
+</html>
