@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Play, Pause, SkipBack, SkipForward, Repeat, Shuffle, Volume2, Maximize2, ListMusic, Heart, HardDrive, Monitor, Video, Music as MusicIcon, X, SlidersHorizontal, Settings2, Minimize2, Zap, Waves, Activity, CircleDot, BarChart3, Layers, ShieldCheck, Download, Cast, PictureInPicture, Tv } from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
 import { Button } from '@/components/ui/button';
@@ -9,11 +10,12 @@ import { getAudioLocal } from '@/src/lib/localDb';
 import { LocalImage } from './LocalImage';
 import { Visualizer, type VisualizerStyle } from './Visualizer';
 
-import { getCleanNoAdYouTubeUrl, getStandardYouTubeUrl } from '@/src/lib/youtubeUtils';
+import { getCleanNoAdYouTubeUrl, getStandardYouTubeUrl, extractYouTubeVideoId } from '@/src/lib/youtubeUtils';
 import { getCachedVideoBlobUrl } from '@/src/lib/videoCache';
 import ReactPlayer from 'react-player/youtube';
 import { useCast } from '@/src/hooks/useCast';
 import { CastModal } from './CastModal';
+import { VideoControlsOverlay } from './VideoControlsOverlay';
 
 interface Song {
   id: string;
@@ -51,6 +53,9 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
   const [isFullscreenVis, setIsFullscreenVis] = useState(false);
   const [isCastModalOpen, setIsCastModalOpen] = useState(false);
   const [isPipActive, setIsPipActive] = useState(false);
+  const [isVideoFullscreen, setIsVideoFullscreen] = useState(false);
+  const [buffered, setBuffered] = useState(0);
+  const [playbackRate, setPlaybackRate] = useState(1);
 
   const mediaRef = useRef<HTMLVideoElement>(null);
   const playerRef = useRef<any>(null);
@@ -63,18 +68,61 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
     isCastAvailable,
     connectionState,
     connectedDevice,
+    discoveryState,
+    castError,
+    isPresentationSupported,
     requestCast,
-    disconnectCast
+    requestCastPresentation,
+    sendCastCommand,
+    disconnectCast,
+    clearCastError,
   } = useCast(mediaRef);
 
-  const handlePromptCast = () => {
-    // Chromecast receiver needs a fully qualified URL.
-    const fullUrl = activeUrl 
-      ? (activeUrl.startsWith('http') ? activeUrl : `${window.location.origin}${activeUrl}`)
-      : undefined;
+  const buildCastPayload = () => {
+    const isYt = Boolean(
+      currentSong &&
+      (currentSong.source === 'youtube' ||
+        (!currentSong.audioUrl.startsWith('local://') &&
+          !currentSong.audioUrl.startsWith('blob:') &&
+          (currentSong.audioUrl.includes('youtube.com') ||
+            currentSong.audioUrl.includes('youtu.be') ||
+            currentSong.audioUrl.includes('youtube-nocookie.com'))))
+    );
+    const ytId = isYt && currentSong?.audioUrl ? extractYouTubeVideoId(currentSong.audioUrl) : null;
+    // Never corrupt blob: or data: URLs by prepending window.location.origin
+    let httpMediaUrl: string | undefined;
+    if (!isYt && activeUrl && /^https?:\/\//i.test(activeUrl)) {
+      httpMediaUrl = activeUrl;
+    } else if (!isYt && currentSong?.audioUrl && /^https?:\/\//i.test(currentSong.audioUrl)) {
+      httpMediaUrl = currentSong.audioUrl;
+    } else if (!isYt && activeUrl && activeUrl.startsWith('/')) {
+      httpMediaUrl = `${window.location.origin}${activeUrl}`;
+    }
 
-    // Use artist as subtitle in Cast metadata for better TV display
-    requestCast(fullUrl, currentSong?.title, currentSong?.coverUrl, currentSong?.artist);
+    const coverUrl =
+      currentSong?.coverUrl && /^https?:\/\//i.test(currentSong.coverUrl)
+        ? currentSong.coverUrl
+        : undefined;
+
+    return {
+      videoId: ytId || undefined,
+      mediaUrl: httpMediaUrl,
+      title: currentSong?.title || 'ListenMusic',
+      subtitle: currentSong?.artist || 'ListenMusic',
+      coverUrl,
+      contentType: (currentSong as any)?.mimeType || (currentSong?.type === 'video' ? 'video/mp4' : 'audio/mpeg'),
+      currentTime: mediaRef.current?.currentTime || (played * duration) || 0,
+      volume: isMuted ? 0 : volume,
+      muted: isMuted,
+    };
+  };
+
+  const handlePromptCast = () => {
+    requestCast(buildCastPayload());
+  };
+
+  const handlePromptPresentation = () => {
+    requestCastPresentation(buildCastPayload());
   };
 
   const handleTogglePip = async () => {
@@ -278,6 +326,9 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
     const media = mediaRef.current;
     
     const targetVol = isMuted ? 0 : volume;
+    if (connectionState === 'connected') {
+      sendCastCommand({ type: 'volume', volume: targetVol, muted: isMuted });
+    }
     
     if (isYouTube) {
       // ReactPlayer handles its own volume
@@ -381,6 +432,7 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
           }
         }
         setActiveUrl(finalUrl);
+        setBuffered(0);
         setErrorStatus(null);
       } catch (err) {
         console.error("Error resolving URL:", err);
@@ -476,14 +528,45 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
   };
 
   const handleTimeUpdate = () => {
-    if (mediaRef.current && !isSeeking) {
-      setPlayed(mediaRef.current.currentTime / mediaRef.current.duration || 0);
+    const media = mediaRef.current;
+    if (media && !isSeeking) {
+      const dur = media.duration || 0;
+      setPlayed(dur > 0 ? media.currentTime / dur : 0);
+      if (dur > 0 && media.buffered && media.buffered.length > 0) {
+        try {
+          setBuffered(Math.min(1, media.buffered.end(media.buffered.length - 1) / dur));
+        } catch {}
+      }
     }
   };
 
   const handleLoadedMetadata = () => {
     if (mediaRef.current) {
       setDuration(mediaRef.current.duration);
+      mediaRef.current.playbackRate = playbackRate;
+    }
+  };
+
+  useEffect(() => {
+    if (mediaRef.current) {
+      mediaRef.current.playbackRate = playbackRate;
+    }
+  }, [playbackRate, activeUrl]);
+
+  const handleTogglePlay = () => {
+    if (isYouTube) {
+      setIsPlaying(!isPlaying);
+      return;
+    }
+    const media = mediaRef.current;
+    if (!media) return;
+    if (isPlaying) {
+      media.pause();
+      setIsPlaying(false);
+    } else {
+      initAudio();
+      media.play().catch(() => {});
+      setIsPlaying(true);
     }
   };
 
@@ -501,26 +584,190 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
         mediaRef.current.currentTime = targetTime;
       }
     }
+    if (connectionState === 'connected' && Number.isFinite(targetTime)) {
+      sendCastCommand({ type: 'seek', time: targetTime });
+    }
     setIsSeeking(false);
   };
 
+  const handleSeekDelta = (deltaSeconds: number) => {
+    if (!Number.isFinite(duration) || duration <= 0) return;
+    const currentSec = isYouTube
+      ? played * duration
+      : (mediaRef.current?.currentTime ?? played * duration);
+    const nextSec = Math.max(0, Math.min(duration, currentSec + deltaSeconds));
+    const nextFrac = nextSec / duration;
+    setPlayed(nextFrac);
+    if (isYouTube && playerRef.current) {
+      playerRef.current.seekTo(nextSec, 'seconds');
+    } else if (mediaRef.current) {
+      mediaRef.current.currentTime = nextSec;
+    }
+    if (connectionState === 'connected') {
+      sendCastCommand({ type: 'seek', time: nextSec });
+    }
+  };
+
+  const handleVideoVolumeChange = (nextVol: number) => {
+    const clamped = Math.max(0, Math.min(1, nextVol));
+    setVolume(clamped);
+    setIsMuted(clamped === 0);
+  };
+
+  useEffect(() => {
+    if (connectionState !== 'connected') return;
+    sendCastCommand({ type: isPlaying ? 'play' : 'pause' });
+  }, [isPlaying, connectionState]);
+
+  useEffect(() => {
+    if (connectionState !== 'connected' || !currentSong) return;
+    sendCastCommand({ type: 'load', ...buildCastPayload() });
+  }, [currentSong?.id]);
+
+  // Lock background page scroll while fullscreen video is open on mobile
+  useEffect(() => {
+    if (!isVideoFullscreen) return;
+    const prevOverflow = document.body.style.overflow;
+    const prevOverscroll = document.body.style.overscrollBehavior;
+    document.body.style.overflow = 'hidden';
+    document.body.style.overscrollBehavior = 'none';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      document.body.style.overscrollBehavior = prevOverscroll;
+    };
+  }, [isVideoFullscreen]);
+
+  // Keep fullscreen state synchronized with native browser fullscreen & ESC key
+  useEffect(() => {
+    const doc = document as any;
+    const onFsChange = () => {
+      const fsEl =
+        doc.fullscreenElement ||
+        doc.webkitFullscreenElement ||
+        doc.mozFullScreenElement ||
+        doc.msFullscreenElement;
+      if (fsEl && fsEl === videoContainerRef.current) {
+        setIsVideoFullscreen(true);
+      } else if (!fsEl) {
+        setIsVideoFullscreen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isTyping =
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable);
+      if (e.key === 'Escape' && isVideoFullscreen) {
+        setIsVideoFullscreen(false);
+        return;
+      }
+      if (isTyping || (!isVideoFullscreen && !showVideo)) return;
+      if (!currentSong || (!isVideo && !isYouTube)) return;
+
+      const key = e.key.toLowerCase();
+      if (e.key === ' ' || key === 'k') {
+        e.preventDefault();
+        handleTogglePlay();
+      } else if (key === 'f') {
+        e.preventDefault();
+        handleToggleFullscreen();
+      } else if (key === 'm') {
+        e.preventDefault();
+        setIsMuted((prev) => !prev);
+      } else if (key === 'j') {
+        e.preventDefault();
+        handleSeekDelta(-10);
+      } else if (key === 'l') {
+        e.preventDefault();
+        handleSeekDelta(10);
+      } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        handleSeekDelta(-5);
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        handleSeekDelta(5);
+      } else if (e.key === 'ArrowUp' && isVideoFullscreen) {
+        e.preventDefault();
+        handleVideoVolumeChange(volume + 0.05);
+      } else if (e.key === 'ArrowDown' && isVideoFullscreen) {
+        e.preventDefault();
+        handleVideoVolumeChange(volume - 0.05);
+      }
+    };
+    document.addEventListener('fullscreenchange', onFsChange);
+    document.addEventListener('webkitfullscreenchange', onFsChange);
+    document.addEventListener('mozfullscreenchange', onFsChange);
+    document.addEventListener('MSFullscreenChange', onFsChange);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFsChange);
+      document.removeEventListener('webkitfullscreenchange', onFsChange);
+      document.removeEventListener('mozfullscreenchange', onFsChange);
+      document.removeEventListener('MSFullscreenChange', onFsChange);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [isVideoFullscreen, showVideo, currentSong, isPlaying, duration, played, volume, isYouTube, isVideo]);
+
   const handleToggleFullscreen = () => {
-    const container = videoContainerRef.current;
+    const container = videoContainerRef.current as any;
+    const video = mediaRef.current as any;
+    const doc = document as any;
     if (!container) return;
 
-    const doc = document as any;
-    if (doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement || doc.msFullscreenElement) {
-      if (doc.exitFullscreen) doc.exitFullscreen();
-      else if (doc.webkitExitFullscreen) doc.webkitExitFullscreen();
-      else if (doc.mozCancelFullScreen) doc.mozCancelFullScreen();
-      else if (doc.msExitFullscreen) doc.msExitFullscreen();
-    } else {
-      const v = container as any;
-      if (v.requestFullscreen) v.requestFullscreen();
-      else if (v.webkitRequestFullscreen) v.webkitRequestFullscreen();
-      else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); // Specific for iOS
-      else if (v.mozRequestFullScreen) v.mozRequestFullScreen();
-      else if (v.msRequestFullscreen) v.msRequestFullscreen();
+    const nativeFsEl =
+      doc.fullscreenElement ||
+      doc.webkitFullscreenElement ||
+      doc.mozFullScreenElement ||
+      doc.msFullscreenElement;
+
+    if (nativeFsEl || isVideoFullscreen) {
+      setIsVideoFullscreen(false);
+      if (nativeFsEl) {
+        const exitFn =
+          doc.exitFullscreen ||
+          doc.webkitExitFullscreen ||
+          doc.mozCancelFullScreen ||
+          doc.msExitFullscreen;
+        if (exitFn) {
+          try {
+            const p = exitFn.call(doc);
+            if (p && typeof p.catch === 'function') p.catch(() => {});
+          } catch {}
+        }
+      }
+      return;
+    }
+
+    // Ensure video box is visible before expanding
+    setShowVideo(true);
+    setIsVideoFullscreen(true);
+
+    // Attempt native browser fullscreen so OS chrome hides when permitted
+    const reqFn =
+      container.requestFullscreen ||
+      container.webkitRequestFullscreen ||
+      container.mozRequestFullScreen ||
+      container.msRequestFullscreen;
+
+    if (reqFn) {
+      try {
+        const p = reqFn.call(container);
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            // Keep CSS viewport fullscreen fallback active
+            if (!isYouTube && video && typeof video.webkitEnterFullscreen === 'function') {
+              try { video.webkitEnterFullscreen(); } catch {}
+            }
+          });
+        }
+      } catch {
+        // Keep CSS viewport fullscreen fallback active
+      }
+    } else if (!isYouTube && video && typeof video.webkitEnterFullscreen === 'function') {
+      try { video.webkitEnterFullscreen(); } catch {}
     }
   };
 
@@ -608,12 +855,17 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
         </div>
       </div>
 
-      {/* Video Container */}
-      <div 
+      {/* Video Container portaled to document.body so no parent z-index/overflow/transform traps fullscreen on mobile */}
+      {typeof document !== 'undefined' && createPortal(
+      <div
         ref={videoContainerRef}
         className={cn(
-        "fixed bottom-[164px] right-4 md:bottom-28 md:right-8 w-64 md:w-96 aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border border-white/10 z-50 transition-all duration-500 group/video",
-        ((isVideo || isYouTube) && showVideo) ? "scale-100 opacity-100 translate-y-0" : "scale-75 opacity-0 translate-y-20 pointer-events-none"
+        "lm-video-container fixed bottom-[164px] right-3 md:bottom-28 md:right-8 w-[calc(100vw-24px)] max-w-[320px] md:max-w-none md:w-96 aspect-video bg-black rounded-2xl overflow-hidden shadow-2xl border border-white/10 z-[100] group/video",
+        isVideoFullscreen
+          ? "lm-video-fullscreen opacity-100"
+          : ((isVideo || isYouTube) && showVideo)
+          ? "transition-opacity duration-200 opacity-100"
+          : "transition-opacity duration-200 opacity-0 pointer-events-none"
       )}>
           {/* Media Player element (<video> kept mounted so WebAudio Amplifier/EQ stays connected across YouTube switches) */}
           {isYouTube && currentSong && (
@@ -621,17 +873,31 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
               ref={playerRef}
               url={getStandardYouTubeUrl(currentSong.audioUrl)}
               playing={isPlaying}
+              playbackRate={playbackRate}
               volume={Math.min(1, Math.max(0, volume * (preampGain >= 0 ? Math.min(2.5, Math.pow(10, preampGain / 20)) : Math.pow(10, preampGain / 20))))}
               muted={isMuted}
               width="100%"
               height="100%"
               controls={false}
-              onProgress={(state) => !isSeeking && setPlayed(state.played)}
-              onDuration={(duration) => setDuration(duration)}
+              config={{
+                playerVars: {
+                  controls: 0,
+                  modestbranding: 1,
+                  iv_load_policy: 3,
+                  rel: 0,
+                  playsinline: 1,
+                  disablekb: 1,
+                },
+              }}
+              onProgress={(state) => {
+                if (!isSeeking) setPlayed(state.played);
+                if (typeof state.loaded === 'number') setBuffered(state.loaded);
+              }}
+              onDuration={(dur) => setDuration(dur)}
               onEnded={onNext}
               onPlay={() => setIsPlaying(true)}
               onPause={() => setIsPlaying(false)}
-              className="w-full h-full"
+              className="w-full h-full pointer-events-none"
             />
           )}
           <video
@@ -654,6 +920,7 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
             onEnded={onNext}
             playsInline
             webkit-playsinline="true"
+            x-webkit-airplay="allow"
             crossOrigin={activeUrl && !activeUrl.startsWith('blob:') && !activeUrl.startsWith('data:') ? 'anonymous' : undefined}
             className={cn(
               "w-full h-full object-contain cursor-pointer",
@@ -691,96 +958,53 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
             }}
           />
         
-        {/* Connected to TV Banner */}
-        {connectionState === 'connected' && (
-          <div className="absolute bottom-2 left-2 right-2 bg-black/85 backdrop-blur-md rounded-xl p-2.5 flex items-center justify-between border border-emerald-500/40 text-xs shadow-xl z-20">
-            <span className="flex items-center gap-2 text-emerald-400 font-bold truncate">
-              <Cast className="w-4 h-4 shrink-0 animate-pulse" />
-              <span className="truncate">Transmitindo em: {connectedDevice || 'Smart TV'}</span>
-            </span>
-            <button 
-              onClick={(e) => {
-                e.stopPropagation();
-                disconnectCast();
-              }}
-              className="text-[10px] text-red-400 hover:text-red-300 font-bold ml-2 uppercase px-2 py-1 rounded bg-red-500/10 hover:bg-red-500/20 transition-colors shrink-0"
-            >
-              Parar
-            </button>
-          </div>
+        {/* Unified YouTube-Style In-Video Controls Overlay */}
+        {currentSong && (isVideo || isYouTube) && (
+          <VideoControlsOverlay
+            title={currentSong.title}
+            artist={currentSong.artist}
+            isPlaying={isPlaying}
+            isMuted={isMuted}
+            volume={volume}
+            played={played}
+            buffered={buffered}
+            duration={duration}
+            playbackRate={playbackRate}
+            isFullscreen={isVideoFullscreen}
+            isCastAvailable={isCastAvailable}
+            castState={connectionState}
+            connectedDevice={connectedDevice}
+            isPipSupported={typeof document !== 'undefined' && Boolean(document.pictureInPictureEnabled)}
+            isPipActive={isPipActive}
+            isYouTube={isYouTube}
+            onTogglePlay={handleTogglePlay}
+            onPrevious={onPrevious}
+            onNext={onNext}
+            onSeekChange={(f) => handleSeekChange([f])}
+            onSeekCommit={(f) => handleSeekCommit([f])}
+            onSeekDelta={handleSeekDelta}
+            onToggleMute={() => setIsMuted((prev) => !prev)}
+            onVolumeChange={handleVideoVolumeChange}
+            onPlaybackRateChange={setPlaybackRate}
+            onToggleFullscreen={handleToggleFullscreen}
+            onOpenCast={() => {
+              clearCastError();
+              setIsCastModalOpen(true);
+            }}
+            onDisconnectCast={disconnectCast}
+            onTogglePip={handleTogglePip}
+            onClose={() => {
+              if (isVideoFullscreen) {
+                handleToggleFullscreen();
+              } else {
+                setShowVideo(false);
+              }
+            }}
+          />
         )}
-
-        {/* Overlay Action Buttons */}
-        <div className="absolute top-2 right-2 md:opacity-0 md:group-hover/video:opacity-100 transition-opacity flex flex-col space-y-2 z-20">
-          {/* Cast button */}
-          {isCastAvailable && (
-            <Button 
-              variant="ghost" 
-              size="icon" 
-              onClick={(e) => {
-                e.stopPropagation();
-                setIsCastModalOpen(true);
-              }}
-              className={cn(
-                "w-10 h-10 md:w-8 md:h-8 rounded-full border transition-all",
-                connectionState === 'connected'
-                  ? "bg-emerald-600 hover:bg-emerald-500 text-white border-emerald-400 shadow-lg shadow-emerald-500/30"
-                  : connectionState === 'connecting'
-                  ? "bg-amber-500/80 text-white border-amber-400 animate-pulse"
-                  : "bg-black/60 md:bg-black/50 hover:bg-black/80 text-white border-white/10"
-              )}
-              title="Transmitir para TV / Chromecast"
-            >
-              <Cast className="w-5 h-5 md:w-4 md:h-4" />
-            </Button>
-          )}
-
-          {/* Picture in Picture */}
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            onClick={(e) => {
-              e.stopPropagation();
-              handleTogglePip();
-            }}
-            className={cn(
-              "w-10 h-10 md:w-8 md:h-8 rounded-full border transition-all",
-              isPipActive ? "bg-blue-600 text-white border-blue-400" : "bg-black/60 md:bg-black/50 hover:bg-black/80 text-white border-white/10"
-            )}
-            title="Janela Flutuante (Picture-in-Picture)"
-          >
-            <PictureInPicture className="w-5 h-5 md:w-4 md:h-4" />
-          </Button>
-
-          {/* Fullscreen */}
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            onClick={(e) => {
-              e.stopPropagation();
-              handleToggleFullscreen();
-            }}
-            className="w-10 h-10 md:w-8 md:h-8 bg-black/60 md:bg-black/50 hover:bg-black/80 text-white rounded-full border border-white/10"
-            title="Tela Cheia"
-          >
-            <Maximize2 className="w-5 h-5 md:w-4 md:h-4" />
-          </Button>
-          
-          {/* Close */}
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            onClick={(e) => {
-              e.stopPropagation();
-              setShowVideo(false);
-            }}
-            className="w-10 h-10 md:w-8 md:h-8 bg-red-500/60 md:bg-red-500/50 hover:bg-red-500/80 text-white rounded-full border border-red-500/20"
-            title="Fechar vídeo"
-          >
-            <X className="w-5 h-5 md:w-4 md:h-4" />
-          </Button>
-        </div>
-      </div>
+      </div>,
+      document.body
+      )}
 
       {currentSong && (
         <div id={id} className="fixed bottom-[74px] md:relative md:bottom-0 left-0 right-0 flex flex-col z-40">
@@ -1197,7 +1421,12 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
         currentSong={currentSong}
         connectionState={connectionState}
         connectedDevice={connectedDevice}
+        discoveryState={discoveryState}
+        castError={castError}
+        isPresentationSupported={isPresentationSupported}
+        isYouTube={Boolean(isYouTube)}
         onPromptCast={handlePromptCast}
+        onPromptPresentation={handlePromptPresentation}
         onDisconnectCast={disconnectCast}
         onTogglePictureInPicture={handleTogglePip}
         isPipActive={isPipActive}

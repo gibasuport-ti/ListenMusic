@@ -29,6 +29,7 @@
       var params = new URLSearchParams(window.location.search);
       var rawId = (params.get('v') || '').trim();
       var autoplay = params.get('autoplay') === '0' ? '0' : '1';
+      var controls = params.get('controls') === '0' ? '0' : '1';
       if (!/^[\w-]{11}$/.test(rawId)) {
         try {
           window.parent.postMessage(JSON.stringify({ event: 'onError', info: 100 }), '*');
@@ -39,7 +40,7 @@
       var encOrigin = encodeURIComponent(window.location.origin);
       var src = 'https://www.youtube.com/embed/' + rawId +
         '?autoplay=' + autoplay +
-        '&controls=1&enablejsapi=1&playsinline=1&rel=0&origin=' + encOrigin;
+        '&controls=' + controls + '&modestbranding=1&iv_load_policy=3&disablekb=1&enablejsapi=1&playsinline=1&rel=0&origin=' + encOrigin;
 
       var iframe = document.createElement('iframe');
       iframe.id = 'yt-inner';

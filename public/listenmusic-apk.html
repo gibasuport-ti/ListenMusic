@@ -932,23 +932,26 @@
     /* Floating Video Container */
     .video-floating {
       position: fixed;
-      right: 16px;
+      right: 12px;
       bottom: calc(184px + var(--safe-bottom));
-      width: 256px;
+      width: calc(100vw - 24px);
+      max-width: 320px;
       aspect-ratio: 16 / 9;
       background: #000;
       border-radius: 16px;
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.14);
       box-shadow: 0 24px 54px rgba(0, 0, 0, 0.8);
-      z-index: 55;
-      transition: opacity 0.25s ease, transform 0.25s ease;
+      z-index: 90;
+      touch-action: manipulation;
+      transition: opacity 0.2s ease;
     }
     @media (min-width: 768px) {
       .video-floating {
         right: 28px;
         bottom: 162px;
         width: 384px;
+        max-width: none;
       }
     }
     .video-floating.video-hidden {
@@ -957,50 +960,444 @@
       pointer-events: none;
     }
     .video-floating.video-fullscreen-fallback {
+      position: fixed !important;
+      inset: 0 !important;
+      top: 0 !important;
+      left: 0 !important;
+      right: 0 !important;
+      bottom: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      max-width: none !important;
+      max-height: none !important;
+      aspect-ratio: auto !important;
+      border-radius: 0 !important;
+      border: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      transform: none !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
+      background: #000 !important;
+      z-index: 9999 !important;
+      transition: none !important;
+      overscroll-behavior: contain !important;
+    }
+    .video-floating:fullscreen {
+      position: fixed !important;
       inset: 0 !important;
       width: 100vw !important;
       height: 100vh !important;
+      height: 100dvh !important;
       max-width: none !important;
+      max-height: none !important;
       aspect-ratio: auto !important;
       border-radius: 0 !important;
-      z-index: 120 !important;
+      border: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      transform: none !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
+      background: #000 !important;
+      z-index: 9999 !important;
+      transition: none !important;
+      overscroll-behavior: contain !important;
     }
-    .video-actions {
+    .video-floating:-webkit-full-screen {
+      position: fixed !important;
+      inset: 0 !important;
+      width: 100vw !important;
+      height: 100vh !important;
+      height: 100dvh !important;
+      max-width: none !important;
+      max-height: none !important;
+      aspect-ratio: auto !important;
+      border-radius: 0 !important;
+      border: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      transform: none !important;
+      opacity: 1 !important;
+      pointer-events: auto !important;
+      background: #000 !important;
+      z-index: 9999 !important;
+      transition: none !important;
+      overscroll-behavior: contain !important;
+    }
+    .video-floating.video-fullscreen-fallback #main-media,
+    .video-floating.video-fullscreen-fallback #yt-iframe-host,
+    .video-floating.video-fullscreen-fallback #yt-embed-iframe {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain !important;
+    }
+    .video-floating:fullscreen #main-media,
+    .video-floating:fullscreen #yt-iframe-host,
+    .video-floating:fullscreen #yt-embed-iframe {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain !important;
+    }
+    .video-floating:-webkit-full-screen #main-media,
+    .video-floating:-webkit-full-screen #yt-iframe-host,
+    .video-floating:-webkit-full-screen #yt-embed-iframe {
+      width: 100% !important;
+      height: 100% !important;
+      object-fit: contain !important;
+    }
+    /* YouTube-Style In-Video Controls HUD */
+    .yt-hud {
       position: absolute;
-      top: 8px;
-      right: 8px;
+      inset: 0;
+      z-index: 25;
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      z-index: 15;
+      justify-content: space-between;
+      user-select: none;
+      -webkit-user-select: none;
+      overflow: hidden;
     }
-    .video-icon-btn {
-      width: 36px;
-      height: 36px;
+    .yt-hud.yt-hud-hidden.yt-hud-fs {
+      cursor: none;
+    }
+    .yt-hud-top {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 6px 8px 8px;
+      background: linear-gradient(to bottom, rgba(0, 0, 0, 0.85), rgba(0, 0, 0, 0.35), transparent);
+      transition: opacity 0.2s ease;
+    }
+    .yt-hud-fs .yt-hud-top {
+      align-items: flex-start;
+      padding: calc(12px + var(--safe-top)) calc(14px + var(--safe-right)) 24px calc(14px + var(--safe-left));
+    }
+    .yt-hud-center {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .yt-hud-fs .yt-hud-center {
+      gap: 28px;
+    }
+    .yt-hud-bottom {
+      position: relative;
+      z-index: 30;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 10px 8px 4px;
+      background: linear-gradient(to top, rgba(0, 0, 0, 0.92), rgba(0, 0, 0, 0.6), transparent);
+      transition: opacity 0.2s ease;
+    }
+    .yt-hud-fs .yt-hud-bottom {
+      padding: 24px calc(14px + var(--safe-right)) calc(12px + var(--safe-bottom)) calc(14px + var(--safe-left));
+    }
+    .yt-hud-hidden .yt-hud-top,
+    .yt-hud-hidden .yt-hud-center,
+    .yt-hud-hidden .yt-hud-bottom {
+      opacity: 0;
+      pointer-events: none !important;
+    }
+    .yt-hud-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.2;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .yt-hud-artist {
+      display: none;
+      font-size: 12px;
+      color: rgba(228, 228, 231, 0.9);
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      margin-top: 2px;
+    }
+    .yt-hud-fs .yt-hud-title { font-size: 16px; }
+    .yt-hud-fs .yt-hud-artist { display: block; font-size: 12px; }
+    .yt-hud:not(.yt-hud-fs) #vbtn-next-sm,
+    .yt-hud:not(.yt-hud-fs) #vbtn-pip {
+      display: none !important;
+    }
+    .yt-hud-icon-btn {
+      width: 28px;
+      height: 28px;
       border-radius: 50%;
-      background: rgba(0, 0, 0, 0.65);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      background: transparent;
+      border: 0;
+      touch-action: manipulation;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s ease, transform 0.15s ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .yt-hud-icon-btn:hover { background: rgba(255, 255, 255, 0.18); }
+    .yt-hud-fs .yt-hud-icon-btn { width: 38px; height: 38px; }
+    .yt-cbtn {
+      pointer-events: auto;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: rgba(0, 0, 0, 0.56);
+      backdrop-filter: blur(4px);
+      border: 0;
       color: #fff;
       display: flex;
       align-items: center;
       justify-content: center;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease;
     }
-    .video-cast-banner {
+    .yt-cbtn:hover { background: rgba(0, 0, 0, 0.82); }
+    .yt-cbtn:active { transform: scale(0.93); }
+    .yt-cbtn-play {
+      width: 44px;
+      height: 44px;
+      background: rgba(0, 0, 0, 0.68);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .yt-hud-fs .yt-cbtn { width: 52px; height: 52px; }
+    .yt-hud-fs .yt-cbtn-play { width: 70px; height: 70px; }
+    .yt-progress-wrap {
+      position: relative;
+      width: 100%;
+      height: 24px;
+      display: flex;
+      align-items: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+    .yt-hud-fs .yt-progress-wrap { height: 32px; margin-bottom: 2px; }
+    @media (max-height: 500px) and (orientation: landscape) {
+      .yt-hud-fs .yt-hud-top {
+        padding-top: calc(8px + var(--safe-top));
+        padding-bottom: 12px;
+      }
+      .yt-hud-fs .yt-hud-bottom {
+        padding-top: 12px;
+        padding-bottom: calc(6px + var(--safe-bottom));
+      }
+      .yt-hud-fs .yt-cbtn { width: 44px; height: 44px; }
+      .yt-hud-fs .yt-cbtn-play { width: 58px; height: 58px; }
+    }
+    .yt-progress-track {
+      position: relative;
+      width: 100%;
+      height: 3px;
+      background: rgba(255, 255, 255, 0.26);
+      border-radius: 999px;
+      transition: height 0.12s ease;
+    }
+    .yt-progress-wrap:hover .yt-progress-track,
+    .yt-progress-wrap.scrubbing .yt-progress-track {
+      height: 5px;
+    }
+    .yt-progress-buf {
       position: absolute;
-      bottom: 8px;
-      left: 8px;
-      right: 8px;
-      background: rgba(0, 0, 0, 0.86);
-      backdrop-filter: blur(10px);
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      border-radius: 12px;
-      padding: 8px 10px;
+      inset: 0 auto 0 0;
+      width: 0%;
+      background: rgba(255, 255, 255, 0.42);
+      border-radius: 999px;
+    }
+    .yt-progress-hover {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 0%;
+      background: rgba(255, 255, 255, 0.3);
+      border-radius: 999px;
+      pointer-events: none;
+    }
+    .yt-progress-fill {
+      position: absolute;
+      inset: 0 auto 0 0;
+      width: 0%;
+      background: #ff0000;
+      border-radius: 999px;
+    }
+    .yt-progress-thumb {
+      position: absolute;
+      top: 50%;
+      left: 0%;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ff0000;
+      transform: translate(-50%, -50%) scale(1);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+      transition: transform 0.12s ease;
+      pointer-events: none;
+    }
+    .yt-hud-fs .yt-progress-thumb { width: 14px; height: 14px; }
+    .yt-progress-wrap:hover .yt-progress-thumb,
+    .yt-progress-wrap.scrubbing .yt-progress-thumb {
+      transform: translate(-50%, -50%) scale(1.25);
+    }
+    .yt-progress-tip {
+      position: absolute;
+      bottom: calc(100% + 4px);
+      transform: translateX(-50%);
+      padding: 2px 6px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+    .yt-bottom-row {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 8px;
-      z-index: 20;
-      font-size: 11px;
+      gap: 6px;
+      color: #fff;
+    }
+    .yt-time-label {
+      font-size: 10px;
+      color: #e4e4e7;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      margin-left: 2px;
+    }
+    .yt-hud-fs .yt-time-label { font-size: 13px; margin-left: 6px; }
+    .yt-vol-wrap {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .yt-vol-slider-wrap {
+      width: 0;
+      overflow: hidden;
+      transition: width 0.2s ease;
+      display: none;
+      align-items: center;
+    }
+    @media (min-width: 768px) {
+      .yt-hud-fs .yt-vol-slider-wrap { display: flex; }
+      .yt-hud-fs .yt-vol-wrap:hover .yt-vol-slider-wrap,
+      .yt-hud-fs .yt-vol-wrap:focus-within .yt-vol-slider-wrap {
+        width: 72px;
+      }
+    }
+    .yt-vol-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 72px;
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.35);
+      outline: none;
+      cursor: pointer;
+    }
+    .yt-vol-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      cursor: pointer;
+    }
+    .yt-speed-wrap { position: relative; }
+    .yt-speed-btn {
+      height: 26px;
+      padding: 0 7px;
+      border-radius: 999px;
+      background: transparent;
+      border: 0;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+    .yt-speed-btn:hover { background: rgba(255, 255, 255, 0.18); }
+    .yt-hud-fs .yt-speed-btn { height: 34px; padding: 0 10px; font-size: 12px; }
+    .yt-speed-menu {
+      position: absolute;
+      bottom: calc(100% + 26px);
+      right: 0;
+      min-width: 96px;
+      max-height: 55vh;
+      overflow-y: auto;
+      padding: 4px 0;
+      border-radius: 12px;
+      background: rgba(24, 24, 27, 0.96);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(10px);
+      z-index: 60;
+    }
+    .yt-hud-fs .yt-speed-menu {
+      bottom: calc(100% + 36px);
+    }
+    .yt-speed-opt {
+      width: 100%;
+      padding: 7px 12px;
+      background: transparent;
+      border: 0;
+      color: #e4e4e7;
+      font-size: 12px;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      cursor: pointer;
+    }
+    .yt-speed-opt:hover { background: rgba(255, 255, 255, 0.1); }
+    .yt-speed-opt.active { color: #ff4444; font-weight: 800; }
+    .yt-skip-flash {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 34%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: rgba(255, 255, 255, 0.16);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 800;
+      pointer-events: none;
+      z-index: 28;
+    }
+    .yt-skip-flash.left { left: 0; border-radius: 0 999px 999px 0; }
+    .yt-skip-flash.right { right: 0; border-radius: 999px 0 0 999px; }
+    .yt-cast-pill {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(5, 150, 105, 0.9);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      border: 0;
+      cursor: pointer;
+      max-width: 160px;
     }
 
     /* Modals & Overlays */
@@ -1342,19 +1739,80 @@
     <nav class="mobile-nav" id="mobile-nav"></nav>
   </div>
 
-  <!-- Floating Video Box -->
+  <!-- Floating Video Box with Unified YouTube-Style In-Video Controls -->
   <div id="video-floating" class="video-floating video-hidden">
-    <video id="main-media" playsinline webkit-playsinline="true" style="width:100%;height:100%;object-fit:contain;display:block;cursor:pointer;"></video>
-    <div id="yt-iframe-host" class="hidden" style="width:100%;height:100%;background:#000;"></div>
-    <div id="video-cast-banner" class="video-cast-banner hidden">
-      <span id="video-cast-label" class="truncate" style="color:#34d399;font-weight:700;">Transmitindo em: Smart TV</span>
-      <button id="btn-video-cast-stop" type="button" style="padding:3px 8px;border-radius:6px;background:rgba(239,68,68,0.2);color:#f87171;font-size:10px;font-weight:800;text-transform:uppercase;flex-shrink:0;">Parar</button>
-    </div>
-    <div class="video-actions">
-      <button id="vbtn-cast" class="video-icon-btn" title="Transmitir TV"></button>
-      <button id="vbtn-pip" class="video-icon-btn" title="Janela Flutuante (PiP)"></button>
-      <button id="vbtn-fs" class="video-icon-btn" title="Tela Cheia"></button>
-      <button id="vbtn-close" class="video-icon-btn" style="background:rgba(239,68,68,0.7);" title="Ocultar Vídeo"></button>
+    <video id="main-media" playsinline webkit-playsinline="true" x-webkit-airplay="allow" style="width:100%;height:100%;object-fit:contain;display:block;"></video>
+    <div id="yt-iframe-host" class="hidden" style="width:100%;height:100%;background:#000;pointer-events:none;"></div>
+
+    <div id="yt-hud" class="yt-hud">
+      <div id="yt-skip-left" class="yt-skip-flash left hidden"></div>
+      <div id="yt-skip-right" class="yt-skip-flash right hidden"></div>
+
+      <!-- Top Bar Inside Video -->
+      <div class="yt-hud-top" id="yt-hud-top">
+        <div style="min-width:0;flex:1;">
+          <div id="yt-hud-title" class="yt-hud-title"></div>
+          <div id="yt-hud-artist" class="yt-hud-artist"></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+          <button id="btn-video-cast-stop" type="button" class="yt-cast-pill hidden" title="Desconectar da TV">
+            <span id="video-cast-label" class="truncate">Smart TV</span>
+            <span>×</span>
+          </button>
+          <button id="vbtn-cast" type="button" class="yt-hud-icon-btn" title="Transmitir TV"></button>
+          <button id="vbtn-pip" type="button" class="yt-hud-icon-btn" title="Janela Flutuante (PiP)"></button>
+          <button id="vbtn-close" type="button" class="yt-hud-icon-btn" title="Ocultar Vídeo"></button>
+        </div>
+      </div>
+
+      <!-- Center Controls Inside Video -->
+      <div class="yt-hud-center" id="yt-hud-center">
+        <button id="vbtn-prev" type="button" class="yt-cbtn" title="Anterior"></button>
+        <button id="vbtn-play-center" type="button" class="yt-cbtn yt-cbtn-play" title="Reproduzir / Pausar"></button>
+        <button id="vbtn-next" type="button" class="yt-cbtn" title="Próximo"></button>
+      </div>
+
+      <!-- Bottom YouTube Bar Inside Video -->
+      <div class="yt-hud-bottom" id="yt-hud-bottom">
+        <div id="yt-progress-wrap" class="yt-progress-wrap">
+          <div id="yt-progress-tip" class="yt-progress-tip hidden">0:00</div>
+          <div class="yt-progress-track">
+            <div id="yt-progress-buf" class="yt-progress-buf"></div>
+            <div id="yt-progress-hover" class="yt-progress-hover"></div>
+            <div id="yt-progress-fill" class="yt-progress-fill"></div>
+            <div id="yt-progress-thumb" class="yt-progress-thumb"></div>
+          </div>
+        </div>
+
+        <div class="yt-bottom-row">
+          <div style="display:flex;align-items:center;gap:4px;min-width:0;">
+            <button id="vbtn-play" type="button" class="yt-hud-icon-btn" title="Reproduzir / Pausar (Espaço)"></button>
+            <button id="vbtn-next-sm" type="button" class="yt-hud-icon-btn" title="Próximo vídeo"></button>
+            <div class="yt-vol-wrap">
+              <button id="vbtn-mute" type="button" class="yt-hud-icon-btn" title="Silenciar (M)"></button>
+              <div class="yt-vol-slider-wrap">
+                <input id="yt-vol-slider" type="range" min="0" max="1" step="0.01" value="0.7" class="yt-vol-slider" aria-label="Volume do vídeo" />
+              </div>
+            </div>
+            <span id="yt-time-label" class="yt-time-label">0:00 / 0:00</span>
+          </div>
+
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+            <div class="yt-speed-wrap">
+              <button id="vbtn-speed" type="button" class="yt-speed-btn" title="Velocidade de reprodução">1x</button>
+              <div id="yt-speed-menu" class="yt-speed-menu hidden">
+                <button type="button" class="yt-speed-opt" data-rate="0.5">0.5x</button>
+                <button type="button" class="yt-speed-opt" data-rate="0.75">0.75x</button>
+                <button type="button" class="yt-speed-opt active" data-rate="1">Normal</button>
+                <button type="button" class="yt-speed-opt" data-rate="1.25">1.25x</button>
+                <button type="button" class="yt-speed-opt" data-rate="1.5">1.5x</button>
+                <button type="button" class="yt-speed-opt" data-rate="2">2x</button>
+              </div>
+            </div>
+            <button id="vbtn-fs" type="button" class="yt-hud-icon-btn" title="Tela Cheia (F)"></button>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1533,6 +1991,9 @@
       cast: '<path d="M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6"/><path d="M2 12a9 9 0 0 1 8 8"/><path d="M2 16a5 5 0 0 1 4 4"/><line x1="2" x2="2.01" y1="20" y2="20"/>',
       pip: '<path d="M21 9V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10c0 1.1.9 2 2 2h4"/><rect width="10" height="7" x="12" y="13" rx="2"/>',
       maximize: '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" x2="14" y1="3" y2="10"/><line x1="3" x2="10" y1="21" y2="14"/>',
+      minimize: '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" x2="21" y1="10" y2="3"/><line x1="3" x2="10" y1="21" y2="14"/>',
+      rotateCcw: '<path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/>',
+      rotateCw: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
       x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
       search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
       drive: '<line x1="22" x2="2" y1="12" y2="12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><line x1="6" x2="6.01" y1="16" y2="16"/><line x1="10" x2="10.01" y1="16" y2="16"/>',
@@ -1574,8 +2035,13 @@
 
     function formatTime(sec) {
       if (!sec || !isFinite(sec) || sec < 0) return '0:00';
-      var m = Math.floor(sec / 60);
-      var s = Math.floor(sec % 60);
+      var total = Math.floor(sec);
+      var h = Math.floor(total / 3600);
+      var m = Math.floor((total % 3600) / 60);
+      var s = total % 60;
+      if (h > 0) {
+        return h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+      }
       return m + ':' + (s < 10 ? '0' : '') + s;
     }
 
@@ -2074,6 +2540,12 @@
       errorStatus: null,
       castState: 'disconnected',
       castDevice: null,
+      castMode: null,
+      castDiscovery: 'checking',
+      castError: null,
+      isVideoFs: false,
+      buffered: 0,
+      playbackRate: 1,
 
       // Mixer
       mixerSide: 'A',
@@ -2231,6 +2703,9 @@
 
     function applyVolume() {
       var target = state.isMuted ? 0 : state.volume;
+      if (state.castState === 'connected') {
+        sendHtmlCastCommand({ type: 'volume', volume: state.volume, muted: state.isMuted });
+      }
       if (isYouTubeSong(state.currentSong)) {
         syncYouTubeVolume();
         return;
@@ -2472,21 +2947,21 @@
     function buildYouTubeEmbedQueue(vid, bridgeUrl) {
       var list = [];
       if (bridgeUrl) {
-        list.push(bridgeUrl + '?v=' + encodeURIComponent(vid) + '&autoplay=1');
+        list.push(bridgeUrl + '?v=' + encodeURIComponent(vid) + '&autoplay=1&controls=0');
       }
       var isRestricted = isFileOrRestrictedOrigin();
       if (!isRestricted) {
         var encOrigin = encodeURIComponent(window.location.origin);
         list.push(
-          'https://www.youtube.com/embed/' + vid + '?autoplay=1&controls=1&enablejsapi=1&playsinline=1&rel=0&origin=' + encOrigin,
-          'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&controls=1&enablejsapi=1&playsinline=1&rel=0&origin=' + encOrigin,
-          'https://www.youtube.com/embed/' + vid + '?autoplay=1&controls=1&enablejsapi=1&playsinline=1&rel=0',
-          'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&controls=1&playsinline=1&rel=0'
+          'https://www.youtube.com/embed/' + vid + '?autoplay=1&controls=0&modestbranding=1&iv_load_policy=3&disablekb=1&enablejsapi=1&playsinline=1&rel=0&origin=' + encOrigin,
+          'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&controls=0&modestbranding=1&iv_load_policy=3&disablekb=1&enablejsapi=1&playsinline=1&rel=0&origin=' + encOrigin,
+          'https://www.youtube.com/embed/' + vid + '?autoplay=1&controls=0&modestbranding=1&iv_load_policy=3&disablekb=1&enablejsapi=1&playsinline=1&rel=0',
+          'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&controls=0&modestbranding=1&iv_load_policy=3&disablekb=1&playsinline=1&rel=0'
         );
       } else {
         list.push(
-          'https://www.youtube.com/embed/' + vid + '?autoplay=1&controls=1&enablejsapi=1&playsinline=1&rel=0',
-          'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&controls=1&enablejsapi=1&playsinline=1&rel=0'
+          'https://www.youtube.com/embed/' + vid + '?autoplay=1&controls=0&modestbranding=1&iv_load_policy=3&disablekb=1&enablejsapi=1&playsinline=1&rel=0',
+          'https://www.youtube-nocookie.com/embed/' + vid + '?autoplay=1&controls=0&modestbranding=1&iv_load_policy=3&disablekb=1&playsinline=1&rel=0'
         );
       }
       return list;
@@ -2494,6 +2969,9 @@
 
     function renderYouTubeFallbackCard(host, vid) {
       if (!host || !vid) return;
+      host.style.pointerEvents = 'auto';
+      var hud = document.getElementById('yt-hud');
+      if (hud) hud.classList.add('hidden');
       var song = state.currentSong;
       var thumb = (song && song.coverUrl) || ('https://img.youtube.com/vi/' + vid + '/hqdefault.jpg');
       var title = (song && song.title) || ('Vídeo do YouTube');
@@ -2532,6 +3010,9 @@
       ytHandshakeDone = false;
       ytEmbedIndex = idx;
       var srcUrl = ytEmbedQueue[idx];
+      host.style.pointerEvents = 'none';
+      var hudEl = document.getElementById('yt-hud');
+      if (hudEl) hudEl.classList.remove('hidden');
       host.innerHTML = '<iframe id="yt-embed-iframe" src="' + srcUrl + '" referrerpolicy="strict-origin-when-cross-origin" style="width:100%;height:100%;border:0;display:block;" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>';
       var ytIf = document.getElementById('yt-embed-iframe');
       if (ytIf) {
@@ -2589,6 +3070,7 @@
       state.currentSong = song;
       state.errorStatus = null;
       state.played = 0;
+      state.buffered = 0;
       state.duration = 0;
       initPlayerAudio();
       resumeAudioContexts();
@@ -2618,8 +3100,12 @@
           state.isPlaying = false;
         }
       } else {
-        document.getElementById('yt-iframe-host').classList.add('hidden');
-        document.getElementById('yt-iframe-host').innerHTML = '';
+        var ytHostLocal = document.getElementById('yt-iframe-host');
+        ytHostLocal.classList.add('hidden');
+        ytHostLocal.innerHTML = '';
+        ytHostLocal.style.pointerEvents = 'none';
+        var hudLocal = document.getElementById('yt-hud');
+        if (hudLocal) hudLocal.classList.remove('hidden');
         mediaEl.classList.remove('hidden');
         var isLocalVid = song.type === 'video' || (song.mimeType && song.mimeType.indexOf('video/') === 0);
         state.showVideo = Boolean(isLocalVid);
@@ -2689,6 +3175,9 @@
           });
         }
       }
+      if (state.castState === 'connected') {
+        syncHtmlCastTrack(song);
+      }
       updatePlayerUI();
     }
 
@@ -2705,16 +3194,19 @@
             args: []
           }), '*');
         }
+        sendHtmlCastCommand({ type: state.isPlaying ? 'play' : 'pause' });
         updatePlayerUI();
         return;
       }
       if (state.isPlaying) {
         mediaEl.pause();
         state.isPlaying = false;
+        sendHtmlCastCommand({ type: 'pause' });
       } else {
         mediaEl.play().then(function () {
           state.isPlaying = true;
           state.errorStatus = null;
+          sendHtmlCastCommand({ type: 'play' });
           updatePlayerUI();
         }).catch(function () {
           state.errorStatus = 'Toque novamente';
@@ -2751,11 +3243,17 @@
       if (!state.isSeeking && mediaEl.duration) {
         state.played = mediaEl.currentTime / mediaEl.duration;
         state.duration = mediaEl.duration;
+        if (mediaEl.buffered && mediaEl.buffered.length > 0) {
+          try {
+            state.buffered = Math.min(1, mediaEl.buffered.end(mediaEl.buffered.length - 1) / mediaEl.duration);
+          } catch (e) {}
+        }
         updateProgressUI();
       }
     });
     mediaEl.addEventListener('loadedmetadata', function () {
       state.duration = mediaEl.duration || 0;
+      try { mediaEl.playbackRate = state.playbackRate || 1; } catch (e) {}
       updateProgressUI();
     });
     mediaEl.addEventListener('ended', function () {
@@ -2783,11 +3281,25 @@
       resumeAudioContexts();
       applyEqParams();
       applyVolume();
+      if (!isYouTubeSong(state.currentSong) && !state.isPlaying) {
+        state.isPlaying = true;
+        updatePlayerUI();
+      }
     });
     mediaEl.addEventListener('playing', function () {
       resumeAudioContexts();
       applyEqParams();
       applyVolume();
+      if (!isYouTubeSong(state.currentSong) && !state.isPlaying) {
+        state.isPlaying = true;
+        updatePlayerUI();
+      }
+    });
+    mediaEl.addEventListener('pause', function () {
+      if (!isYouTubeSong(state.currentSong) && state.isPlaying) {
+        state.isPlaying = false;
+        updatePlayerUI();
+      }
     });
 
     // Listen to YouTube IFrame API postMessage events for time & state sync
@@ -2839,31 +3351,51 @@
 
     // Remote Playback (Smart TV / Cast) listeners
     if (mediaEl.remote) {
+      try { mediaEl.disableRemotePlayback = false; } catch (e) {}
       mediaEl.remote.addEventListener('connecting', function () {
         state.castState = 'connecting';
+        state.castError = null;
         updatePlayerUI();
       });
       mediaEl.remote.addEventListener('connect', function () {
         state.castState = 'connected';
+        state.castMode = 'remote';
         state.castDevice = 'Smart TV / Dispositivo';
+        state.castError = null;
         showToast('Conectado à TV com sucesso!', 'success');
         updatePlayerUI();
+        refreshOpenCastModal();
       });
       mediaEl.remote.addEventListener('disconnect', function () {
-        state.castState = 'disconnected';
-        state.castDevice = null;
-        showToast('Desconectado da TV.', 'info');
-        updatePlayerUI();
+        if (state.castMode === 'remote' || !htmlCastConn) {
+          state.castState = 'disconnected';
+          state.castDevice = null;
+          state.castMode = null;
+          showToast('Desconectado da TV.', 'info');
+          updatePlayerUI();
+          refreshOpenCastModal();
+        }
       });
     }
 
     function updateProgressUI() {
       var pct = Math.max(0, Math.min(100, (state.played || 0) * 100));
+      var bufPct = Math.max(pct, Math.min(100, (state.buffered || 0) * 100));
+      var curTxt = formatTime((state.played || 0) * (state.duration || 0));
+      var totTxt = formatTime(state.duration || 0);
       document.getElementById('top-progress-fill').style.width = pct + '%';
       document.getElementById('top-seek-slider').value = state.played || 0;
       document.getElementById('desktop-seek-slider').value = state.played || 0;
-      document.getElementById('time-current').textContent = formatTime((state.played || 0) * (state.duration || 0));
-      document.getElementById('time-total').textContent = formatTime(state.duration || 0);
+      document.getElementById('time-current').textContent = curTxt;
+      document.getElementById('time-total').textContent = totTxt;
+      var ytFill = document.getElementById('yt-progress-fill');
+      var ytBuf = document.getElementById('yt-progress-buf');
+      var ytThumb = document.getElementById('yt-progress-thumb');
+      var ytTime = document.getElementById('yt-time-label');
+      if (ytFill) ytFill.style.width = pct + '%';
+      if (ytBuf) ytBuf.style.width = bufPct + '%';
+      if (ytThumb) ytThumb.style.left = pct + '%';
+      if (ytTime) ytTime.textContent = curTxt + ' / ' + totTxt;
     }
 
     function updatePlayerUI() {
@@ -2909,31 +3441,58 @@
       if (mobVolPct) mobVolPct.textContent = (state.isMuted ? 0 : Math.round(state.volume * 100)) + '%';
 
       var vidBtns = document.getElementById('player-video-btns');
-      var castBanner = document.getElementById('video-cast-banner');
+      var castPill = document.getElementById('btn-video-cast-stop');
       var barCastBtn = document.getElementById('btn-open-cast');
       var vCastBtn = document.getElementById('vbtn-cast');
       if (state.castState === 'connected') {
-        if (castBanner) {
-          castBanner.classList.remove('hidden');
-          document.getElementById('video-cast-label').textContent = 'Transmitindo em: ' + (state.castDevice || 'Smart TV');
+        if (castPill) {
+          castPill.classList.remove('hidden');
+          document.getElementById('video-cast-label').textContent = state.castDevice || 'Smart TV';
         }
         if (barCastBtn) barCastBtn.style.color = '#34d399';
-        if (vCastBtn) vCastBtn.style.background = '#059669';
+        if (vCastBtn) vCastBtn.style.color = '#34d399';
+      } else if (state.castState === 'connecting') {
+        if (castPill) castPill.classList.add('hidden');
+        if (barCastBtn) barCastBtn.style.color = '#fbbf24';
+        if (vCastBtn) vCastBtn.style.color = '#fbbf24';
       } else {
-        if (castBanner) castBanner.classList.add('hidden');
+        if (castPill) castPill.classList.add('hidden');
         if (barCastBtn) barCastBtn.style.color = '';
-        if (vCastBtn) vCastBtn.style.background = 'rgba(0,0,0,0.65)';
+        if (vCastBtn) vCastBtn.style.color = '#fff';
+      }
+
+      var ytTitleEl = document.getElementById('yt-hud-title');
+      var ytArtistEl = document.getElementById('yt-hud-artist');
+      if (ytTitleEl) ytTitleEl.textContent = song.title || '';
+      if (ytArtistEl) ytArtistEl.textContent = song.artist || 'Local';
+      var ytPlayCenter = document.getElementById('vbtn-play-center');
+      var ytPlaySm = document.getElementById('vbtn-play');
+      var ytVolBtn = document.getElementById('vbtn-mute');
+      var ytVolSlider = document.getElementById('yt-vol-slider');
+      var ytPipBtn = document.getElementById('vbtn-pip');
+      var ytSpeedBtn = document.getElementById('vbtn-speed');
+      if (ytPlayCenter) ytPlayCenter.innerHTML = state.isPlaying ? svgIcon('pause', 26, '', true) : svgIcon('play', 26, '', true);
+      if (ytPlaySm) ytPlaySm.innerHTML = state.isPlaying ? svgIcon('pause', 17, '', true) : svgIcon('play', 17, '', true);
+      if (ytVolBtn) ytVolBtn.innerHTML = muteSvg;
+      if (ytVolSlider) ytVolSlider.value = state.isMuted ? 0 : state.volume;
+      if (ytPipBtn) ytPipBtn.style.display = (isYouTubeSong(song) || !document.pictureInPictureEnabled) ? 'none' : 'flex';
+      if (ytSpeedBtn) ytSpeedBtn.textContent = (state.playbackRate || 1) + 'x';
+      var ytHudEl = document.getElementById('yt-hud');
+      if (ytHudEl && !state.isPlaying) {
+        ytHudEl.classList.remove('yt-hud-hidden');
       }
 
       if (isVid) {
         vidBtns.classList.remove('hidden');
         document.getElementById('btn-toggle-video').style.color = state.showVideo ? 'var(--blue)' : 'var(--text-muted)';
-        if (state.showVideo) videoFloat.classList.remove('video-hidden');
+        if (state.showVideo || isVideoFullscreenActive()) videoFloat.classList.remove('video-hidden');
         else videoFloat.classList.add('video-hidden');
       } else {
         vidBtns.classList.add('hidden');
+        if (isVideoFullscreenActive()) exitVideoFullscreen();
         videoFloat.classList.add('video-hidden');
       }
+      syncVideoFullscreenUI();
 
       document.getElementById('btn-eq-open').style.color = state.eqEnabled ? 'var(--blue)' : 'var(--text-dim)';
       updateProgressUI();
@@ -4475,46 +5034,555 @@
       });
     }
 
-    function openCastModal() {
+    var HTML_CAST_APP_ID = 'CC1AD845';
+    var htmlCastConn = null;
+    var htmlGCastReady = false;
+    var htmlPendingCastPayload = null;
+    var htmlAvailabilityWatchId = null;
+
+    function isHttpProtocol() {
+      return window.location.protocol === 'http:' || window.location.protocol === 'https:';
+    }
+
+    function isPresentationApiAvailable() {
+      return typeof window.PresentationRequest === 'function' && isHttpProtocol();
+    }
+
+    function buildHtmlCastPayload(song) {
+      if (!song) return null;
+      var ytId = isYouTubeSong(song) ? extractYouTubeId(song.audioUrl || song.videoId || '') : null;
+      var rawUrl = '';
+      if (!ytId && song.audioUrl && /^https?:\/\//i.test(song.audioUrl)) {
+        rawUrl = song.audioUrl;
+      } else if (!ytId && mediaEl.currentSrc && /^https?:\/\//i.test(mediaEl.currentSrc)) {
+        rawUrl = mediaEl.currentSrc;
+      }
+      var curTime = 0;
+      if (!ytId && isFinite(mediaEl.currentTime) && mediaEl.currentTime > 0) {
+        curTime = mediaEl.currentTime;
+      } else if (state.duration > 0 && state.played > 0) {
+        curTime = state.played * state.duration;
+      }
+      var isVid = song.type === 'video' || (song.mimeType && song.mimeType.indexOf('video/') === 0) || Boolean(ytId);
+      var mime = song.mimeType || (rawUrl.indexOf('.webm') !== -1 ? 'video/webm' : (isVid ? 'video/mp4' : 'audio/mpeg'));
+      return {
+        mediaUrl: rawUrl || undefined,
+        videoId: ytId || undefined,
+        title: song.title || 'ListenMusic',
+        subtitle: song.artist || 'ListenMusic',
+        coverUrl: (song.coverUrl && /^https?:\/\//i.test(song.coverUrl)) ? song.coverUrl : undefined,
+        contentType: mime,
+        currentTime: curTime,
+        volume: state.volume,
+        muted: state.isMuted
+      };
+    }
+
+    function buildHtmlReceiverUrl(payload) {
+      var base = new URL('./tv-receiver.html', window.location.href);
+      if (payload && payload.videoId && /^[\w-]{11}$/.test(payload.videoId)) {
+        base.searchParams.set('v', payload.videoId);
+      } else if (payload && payload.mediaUrl && /^https?:\/\//i.test(payload.mediaUrl)) {
+        base.searchParams.set('url', payload.mediaUrl);
+      }
+      if (payload && payload.title) base.searchParams.set('title', payload.title);
+      if (payload && payload.subtitle) base.searchParams.set('artist', payload.subtitle);
+      if (payload && typeof payload.currentTime === 'number' && isFinite(payload.currentTime) && payload.currentTime > 0) {
+        base.searchParams.set('t', String(Math.floor(payload.currentTime)));
+      }
+      return base.toString();
+    }
+
+    function loadMediaIntoHtmlGoogleCast(session, payload) {
+      if (!session || !payload || !payload.mediaUrl || !/^https?:\/\//i.test(payload.mediaUrl)) return Promise.resolve(false);
+      if (!window.chrome || !window.chrome.cast || !window.chrome.cast.media) return Promise.resolve(false);
+      try {
+        var contentType = payload.contentType || (payload.mediaUrl.indexOf('.webm') !== -1 ? 'video/webm' : 'video/mp4');
+        var mediaInfo = new window.chrome.cast.media.MediaInfo(payload.mediaUrl, contentType);
+        mediaInfo.metadata = new window.chrome.cast.media.GenericMediaMetadata();
+        mediaInfo.metadata.title = payload.title || 'ListenMusic';
+        mediaInfo.metadata.subtitle = payload.subtitle || 'ListenMusic';
+        if (payload.coverUrl && /^https?:\/\//i.test(payload.coverUrl)) {
+          mediaInfo.metadata.images = [{ url: payload.coverUrl }];
+        }
+        mediaInfo.streamType = window.chrome.cast.media.StreamType.BUFFERED;
+        mediaInfo.contentType = contentType;
+
+        var req = new window.chrome.cast.media.LoadRequest(mediaInfo);
+        req.autoplay = true;
+        if (typeof payload.currentTime === 'number' && isFinite(payload.currentTime) && payload.currentTime > 0) {
+          req.currentTime = payload.currentTime;
+        }
+        return session.loadMedia(req).then(function () { return true; }).catch(function () { return false; });
+      } catch (e) {
+        return Promise.resolve(false);
+      }
+    }
+
+    function sendHtmlCastCommand(cmd) {
+      if (htmlCastConn && htmlCastConn.state === 'connected') {
+        try {
+          htmlCastConn.send(JSON.stringify(cmd));
+          return true;
+        } catch (e) {}
+      }
+      if (state.castMode === 'google-cast' && window.cast && window.cast.framework && window.cast.framework.CastContext) {
+        try {
+          var session = window.cast.framework.CastContext.getInstance().getCurrentSession();
+          var ms = session && session.getMediaSession ? session.getMediaSession() : null;
+          if (ms && window.chrome && window.chrome.cast && window.chrome.cast.media) {
+            if (cmd.type === 'play') {
+              ms.play(new window.chrome.cast.media.PlayRequest(), function () {}, function () {});
+              return true;
+            }
+            if (cmd.type === 'pause') {
+              ms.pause(new window.chrome.cast.media.PauseRequest(), function () {}, function () {});
+              return true;
+            }
+            if (cmd.type === 'seek' && typeof cmd.time === 'number' && isFinite(cmd.time)) {
+              var sr = new window.chrome.cast.media.SeekRequest();
+              sr.currentTime = cmd.time;
+              ms.seek(sr, function () {}, function () {});
+              return true;
+            }
+            if (cmd.type === 'volume' && typeof cmd.volume === 'number') {
+              var vol = cmd.muted ? 0 : Math.max(0, Math.min(1, cmd.volume));
+              var res = session.setVolume(vol);
+              if (res && res.catch) res.catch(function () {});
+              return true;
+            }
+          }
+        } catch (e) {}
+      }
+      return false;
+    }
+
+    function syncHtmlCastTrack(song) {
+      var payload = buildHtmlCastPayload(song);
+      if (!payload) return;
+      if (htmlCastConn && htmlCastConn.state === 'connected') {
+        try {
+          htmlCastConn.send(JSON.stringify(Object.assign({ type: 'load' }, payload)));
+        } catch (e) {}
+      } else if (state.castMode === 'google-cast' && window.cast && window.cast.framework && window.cast.framework.CastContext) {
+        try {
+          var session = window.cast.framework.CastContext.getInstance().getCurrentSession();
+          if (session && payload.mediaUrl) loadMediaIntoHtmlGoogleCast(session, payload);
+        } catch (e) {}
+      }
+    }
+
+    function bindHtmlPresentationConn(conn, payload) {
+      htmlCastConn = conn;
+      state.castState = 'connecting';
+      state.castError = null;
+      updatePlayerUI();
+      refreshOpenCastModal();
+
+      function onConnOpen() {
+        state.castState = 'connected';
+        state.castMode = 'presentation';
+        state.castDevice = 'Smart TV (App)';
+        state.castError = null;
+        if (payload) {
+          try { conn.send(JSON.stringify(Object.assign({ type: 'load' }, payload))); } catch (e) {}
+        }
+        showToast('Transmitindo diretamente para a TV!', 'success');
+        updatePlayerUI();
+        refreshOpenCastModal();
+      }
+
+      conn.onconnect = onConnOpen;
+      if (conn.state === 'connected') onConnOpen();
+
+      function onConnEnd() {
+        if (htmlCastConn === conn) {
+          htmlCastConn = null;
+          state.castState = 'disconnected';
+          state.castDevice = null;
+          state.castMode = null;
+          updatePlayerUI();
+          refreshOpenCastModal();
+        }
+      }
+      conn.onclose = onConnEnd;
+      conn.onterminate = onConnEnd;
+    }
+
+    function requestHtmlCastPresentation(payload) {
+      state.castError = null;
+      htmlPendingCastPayload = payload || null;
+
+      if (typeof window.PresentationRequest !== 'function') {
+        state.castError = 'Este navegador não oferece busca direta de tela (Presentation API). Use Google Chrome ou Microsoft Edge na mesma rede Wi-Fi.';
+        refreshOpenCastModal();
+        return false;
+      }
+      if (!isHttpProtocol()) {
+        state.castError = 'Para transmitir vídeos incorporados direto pelo receptor TV, abra o ListenMusic via HTTP/HTTPS (ex.: servidor local ou site publicado) na mesma rede Wi-Fi.';
+        refreshOpenCastModal();
+        return false;
+      }
+
+      try {
+        var receiverUrl = buildHtmlReceiverUrl(payload);
+        var req = new window.PresentationRequest(receiverUrl);
+        state.castState = 'connecting';
+        updatePlayerUI();
+        refreshOpenCastModal();
+        req.start().then(function (conn) {
+          bindHtmlPresentationConn(conn, payload);
+        }).catch(function (err) {
+          state.castState = 'disconnected';
+          if (err && err.name === 'AbortError') {
+            updatePlayerUI();
+            refreshOpenCastModal();
+            return;
+          }
+          if (err && err.name === 'NotFoundError') {
+            state.castError = 'Nenhuma TV/Chromecast encontrada na mesma rede Wi-Fi. Verifique se a TV está ligada e no mesmo Wi-Fi.';
+          } else if (err && err.name === 'NotAllowedError') {
+            state.castError = 'O navegador bloqueou a janela de seleção da TV. Toque novamente no botão.';
+          } else {
+            state.castError = 'Não foi possível conectar à TV agora. Verifique a rede Wi-Fi.';
+          }
+          updatePlayerUI();
+          refreshOpenCastModal();
+        });
+        return true;
+      } catch (e) {
+        state.castState = 'disconnected';
+        state.castError = 'Falha ao iniciar busca de TV neste navegador.';
+        updatePlayerUI();
+        refreshOpenCastModal();
+        return false;
+      }
+    }
+
+    function requestHtmlCast(payload) {
+      state.castError = null;
+      htmlPendingCastPayload = payload || null;
+      var isHttpMedia = Boolean(payload && payload.mediaUrl && /^https?:\/\//i.test(payload.mediaUrl));
+      var isYt = Boolean(payload && payload.videoId);
+
+      // For YouTube videos, project directly via our app's own TV Receiver (NEVER redirect to YouTube!)
+      if (isYt) {
+        if (isPresentationApiAvailable()) {
+          return requestHtmlCastPresentation(payload);
+        }
+        if (htmlGCastReady && window.cast && window.cast.framework && window.cast.framework.CastContext) {
+          try {
+            var ctxYt = window.cast.framework.CastContext.getInstance();
+            state.castState = 'connecting';
+            updatePlayerUI();
+            ctxYt.requestSession().catch(function (err) {
+              state.castState = 'disconnected';
+              if (err !== 'cancel' && (!err || err.message !== 'cancel')) {
+                state.castError = 'Nenhuma TV compatível encontrada na mesma rede Wi-Fi.';
+              }
+              updatePlayerUI();
+              refreshOpenCastModal();
+            });
+            return true;
+          } catch (e) {}
+        }
+        if (!isHttpProtocol()) {
+          state.castError = 'No arquivo HTML aberto direto (file://), o navegador bloqueia a busca direta de Chromecast/TV para vídeos incorporados. Abra pela versão web (HTTP/HTTPS) no Chrome ou Edge na mesma rede Wi-Fi.';
+        } else {
+          state.castError = 'Seu navegador não suporta transmissão direta de vídeo incorporado. Use Google Chrome ou Microsoft Edge na mesma rede Wi-Fi.';
+        }
+        refreshOpenCastModal();
+        return false;
+      }
+
+      // For HTTP(S) direct media streams: Google Cast SDK (CC1AD845) first
+      if (isHttpMedia && htmlGCastReady && window.cast && window.cast.framework && window.cast.framework.CastContext) {
+        try {
+          var ctx = window.cast.framework.CastContext.getInstance();
+          state.castState = 'connecting';
+          updatePlayerUI();
+          ctx.requestSession().then(function () {
+            var session = ctx.getCurrentSession();
+            if (session) loadMediaIntoHtmlGoogleCast(session, payload);
+          }).catch(function (err) {
+            state.castState = 'disconnected';
+            if (err !== 'cancel' && (!err || err.message !== 'cancel')) {
+              state.castError = 'Nenhuma TV/Chromecast encontrada na mesma rede Wi-Fi.';
+            }
+            updatePlayerUI();
+            refreshOpenCastModal();
+          });
+          return true;
+        } catch (e) {}
+      }
+
+      // For local (<video> blob:) media: Remote Playback API synchronously preserves user gesture!
+      if (mediaEl.remote && typeof mediaEl.remote.prompt === 'function' && mediaEl.currentSrc) {
+        try {
+          mediaEl.disableRemotePlayback = false;
+          mediaEl.remote.prompt().catch(function (err) {
+            if (err && err.name === 'AbortError') return;
+            if (err && err.name === 'NotFoundError') {
+              state.castError = 'Nenhuma Smart TV ou Chromecast encontrado para este vídeo local. Confira se a TV está na mesma rede Wi-Fi.';
+            } else if (err && err.name === 'NotSupportedError') {
+              state.castError = 'Este formato de vídeo local exige espelhamento da tela (Smart View / Transmitir guia no Chrome/Edge).';
+            } else {
+              state.castError = 'Não foi possível abrir a busca de TV para este arquivo local.';
+            }
+            refreshOpenCastModal();
+          });
+          return true;
+        } catch (e) {}
+      }
+
+      // Apple AirPlay (Safari / iOS / macOS)
+      if (typeof mediaEl.webkitShowPlaybackTargetPicker === 'function') {
+        try {
+          mediaEl.webkitShowPlaybackTargetPicker();
+          return true;
+        } catch (e) {}
+      }
+
+      // Presentation API fallback
+      if (isPresentationApiAvailable()) {
+        return requestHtmlCastPresentation(payload);
+      }
+
+      if (!isHttpProtocol()) {
+        state.castError = 'Para transmitir arquivos locais direto daqui, verifique se há um vídeo em reprodução no Chrome/Edge ou Safari (AirPlay), ou use o espelhamento do sistema (Smart View).';
+      } else {
+        state.castError = 'Nenhum recurso de transmissão direta disponível neste navegador. Use Chrome/Edge ou Safari (AirPlay) na mesma rede Wi-Fi.';
+      }
+      refreshOpenCastModal();
+      return false;
+    }
+
+    function disconnectHtmlCast() {
+      if (htmlCastConn) {
+        try {
+          htmlCastConn.send(JSON.stringify({ type: 'stop' }));
+          htmlCastConn.terminate();
+        } catch (e) {}
+        htmlCastConn = null;
+      }
+      if (window.cast && window.cast.framework && window.cast.framework.CastContext) {
+        try {
+          window.cast.framework.CastContext.getInstance().endCurrentSession(true);
+        } catch (e) {}
+      }
+      state.castState = 'disconnected';
+      state.castDevice = null;
+      state.castMode = null;
+      state.castError = null;
+      updatePlayerUI();
+      refreshOpenCastModal();
+    }
+
+    function initHtmlCastSupport() {
+      try { mediaEl.disableRemotePlayback = false; } catch (e) {}
+
+      var hasAirPlay = typeof mediaEl.webkitShowPlaybackTargetPicker === 'function';
+      var hasRemote = Boolean(mediaEl.remote);
+      var hasPres = isPresentationApiAvailable();
+
+      if (hasAirPlay) {
+        state.castDiscovery = 'available';
+      }
+
+      if (hasRemote && typeof mediaEl.remote.watchAvailability === 'function') {
+        mediaEl.remote.watchAvailability(function (available) {
+          if (available) {
+            state.castDiscovery = 'available';
+            refreshOpenCastModal();
+          }
+        }).then(function (id) {
+          htmlAvailabilityWatchId = id;
+        }).catch(function () {
+          if (state.castDiscovery === 'checking') state.castDiscovery = 'available';
+        });
+      }
+
+      if (hasPres) {
+        try {
+          var probeReq = new window.PresentationRequest(new URL('./tv-receiver.html', window.location.href).toString());
+          probeReq.getAvailability().then(function (avail) {
+            state.castDiscovery = avail.value ? 'available' : 'no_devices';
+            refreshOpenCastModal();
+            avail.onchange = function () {
+              state.castDiscovery = avail.value ? 'available' : 'no_devices';
+              refreshOpenCastModal();
+            };
+          }).catch(function () {
+            if (state.castDiscovery === 'checking') state.castDiscovery = 'available';
+          });
+        } catch (e) {}
+      }
+
+      // Only inject Google Cast SDK over HTTP/HTTPS (avoids console errors on file://)
+      if (isHttpProtocol()) {
+        function setupGCast() {
+          try {
+            if (!window.cast || !window.cast.framework || !window.cast.framework.CastContext || !window.chrome || !window.chrome.cast) return;
+            var ctx = window.cast.framework.CastContext.getInstance();
+            var appId = (window.chrome.cast.media && window.chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID) || HTML_CAST_APP_ID;
+            ctx.setOptions({
+              receiverApplicationId: appId,
+              autoJoinPolicy: window.chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
+            });
+            htmlGCastReady = true;
+
+            function onCastStateChange(ev) {
+              var cs = ev && ev.castState ? ev.castState : ctx.getCastState();
+              var CS = window.cast.framework.CastState;
+              if (cs === CS.CONNECTED) {
+                state.castDiscovery = 'available';
+                state.castState = 'connected';
+                state.castMode = 'google-cast';
+                var sess = ctx.getCurrentSession();
+                state.castDevice = (sess && sess.getCastDevice && sess.getCastDevice().friendlyName) || 'Chromecast / TV';
+                state.castError = null;
+                if (sess && htmlPendingCastPayload && htmlPendingCastPayload.mediaUrl) {
+                  loadMediaIntoHtmlGoogleCast(sess, htmlPendingCastPayload);
+                }
+                showToast('Conectado à TV: ' + state.castDevice, 'success');
+              } else if (cs === CS.CONNECTING) {
+                state.castDiscovery = 'available';
+                state.castState = 'connecting';
+              } else if (cs === CS.DEVICES_AVAILABLE) {
+                state.castDiscovery = 'available';
+                if (state.castMode === 'google-cast') {
+                  state.castState = 'disconnected';
+                  state.castDevice = null;
+                  state.castMode = null;
+                }
+              } else if (cs === CS.NO_DEVICES_AVAILABLE) {
+                if (state.castDiscovery !== 'available') state.castDiscovery = 'no_devices';
+                if (state.castMode === 'google-cast') {
+                  state.castState = 'disconnected';
+                  state.castDevice = null;
+                  state.castMode = null;
+                }
+              }
+              updatePlayerUI();
+              refreshOpenCastModal();
+            }
+
+            ctx.addEventListener(window.cast.framework.CastContextEventType.CAST_STATE_CHANGED, onCastStateChange);
+            onCastStateChange({ castState: ctx.getCastState() });
+          } catch (e) {}
+        }
+
+        if (window.cast && window.cast.framework) {
+          setupGCast();
+        } else {
+          window.__onGCastApiAvailable = function (avail) {
+            if (avail) setupGCast();
+          };
+          if (!document.getElementById('lm-gcast-sdk')) {
+            var s = document.createElement('script');
+            s.id = 'lm-gcast-sdk';
+            s.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1';
+            s.async = true;
+            document.head.appendChild(s);
+          }
+        }
+      } else {
+        setTimeout(function () {
+          if (state.castDiscovery === 'checking') {
+            state.castDiscovery = (hasRemote || hasAirPlay) ? 'available' : 'unsupported';
+            refreshOpenCastModal();
+          }
+        }, 800);
+      }
+
+      setTimeout(function () {
+        if (state.castDiscovery === 'checking') {
+          state.castDiscovery = (hasRemote || hasAirPlay || hasPres || htmlGCastReady) ? 'available' : 'unsupported';
+          refreshOpenCastModal();
+        }
+      }, 2500);
+    }
+
+    function refreshOpenCastModal() {
+      var modal = document.getElementById('cast-modal');
+      if (modal && !modal.classList.contains('hidden')) {
+        openCastModal(true);
+      }
+    }
+
+    function openCastModal(isRefresh) {
+      if (!isRefresh) state.castError = null;
       var song = state.currentSong;
       var body = document.getElementById('cast-modal-body');
-      var canRemote = typeof mediaEl.remote !== 'undefined';
-      var canAirPlay = typeof mediaEl.webkitShowPlaybackTargetPicker === 'function';
-      var canPip = Boolean(document.pictureInPictureEnabled && !isYouTubeSong(song));
-      var ytId = song && isYouTubeSong(song) ? extractYouTubeId(song.audioUrl || song.videoId || '') : null;
+      var isYt = Boolean(song && isYouTubeSong(song));
+      var canPip = Boolean(document.pictureInPictureEnabled && !isYt);
+      var canPres = isPresentationApiAvailable();
+      var payload = buildHtmlCastPayload(song);
+
+      var statusColor = '#93c5fd';
+      var statusBg = 'rgba(59,130,246,0.14)';
+      var statusBorder = 'rgba(59,130,246,0.35)';
+      var statusText = 'Procurando TVs na rede Wi-Fi...';
+      if (state.castState === 'connected') {
+        statusColor = '#34d399'; statusBg = 'rgba(16,185,129,0.14)'; statusBorder = 'rgba(16,185,129,0.4)';
+        statusText = 'Conectado em: ' + (state.castDevice || 'Smart TV');
+      } else if (state.castState === 'connecting') {
+        statusColor = '#fbbf24'; statusBg = 'rgba(245,158,11,0.14)'; statusBorder = 'rgba(245,158,11,0.4)';
+        statusText = 'Conectando à TV...';
+      } else if (state.castDiscovery === 'available') {
+        statusColor = '#34d399'; statusBg = 'rgba(16,185,129,0.12)'; statusBorder = 'rgba(16,185,129,0.35)';
+        statusText = 'Pronto para buscar TVs na rede Wi-Fi';
+      } else if (state.castDiscovery === 'no_devices') {
+        statusColor = '#fbbf24'; statusBg = 'rgba(245,158,11,0.12)'; statusBorder = 'rgba(245,158,11,0.35)';
+        statusText = 'Nenhuma TV detectada ainda (toque para buscar)';
+      } else if (state.castDiscovery === 'unsupported') {
+        statusColor = '#fca5a5'; statusBg = 'rgba(239,68,68,0.12)'; statusBorder = 'rgba(239,68,68,0.35)';
+        statusText = isHttpProtocol() ? 'Navegador sem suporte direto a Cast' : 'Modo arquivo local (file://)';
+      }
 
       var html = '';
       if (song) {
         html += '<div style="padding:12px;border-radius:16px;background:rgba(255,255,255,0.05);border:1px solid var(--border);display:flex;align-items:center;gap:12px;">' +
           '<div style="width:52px;height:52px;border-radius:12px;overflow:hidden;flex-shrink:0;">' + coverMarkup(song.coverUrl, song.title, 'w-full h-full') + '</div>' +
-          '<div style="min-width:0;flex:1;"><div style="font-size:10px;font-weight:800;color:var(--blue);text-transform:uppercase;">Mídia Pronta para Transmissão</div><div class="truncate" style="font-size:14px;font-weight:700;">' + escapeHtml(song.title) + '</div><div class="truncate" style="font-size:12px;color:var(--text-muted);">' + escapeHtml(song.artist) + '</div></div>' +
+          '<div style="min-width:0;flex:1;"><div style="font-size:10px;font-weight:800;color:var(--blue);text-transform:uppercase;">Mídia Pronta para Transmissão</div><div class="truncate" style="font-size:14px;font-weight:700;">' + escapeHtml(song.title) + '</div><div class="truncate" style="font-size:12px;color:var(--text-muted);">' + escapeHtml(song.artist || 'Local') + '</div></div>' +
+        '</div>';
+      }
+
+      html += '<div style="padding:10px 14px;border-radius:12px;background:' + statusBg + ';border:1px solid ' + statusBorder + ';color:' + statusColor + ';font-size:12px;font-weight:700;display:flex;align-items:center;gap:8px;">' +
+        svgIcon('tv', 15, '') + '<span>' + escapeHtml(statusText) + '</span>' +
+      '</div>';
+
+      if (state.castError) {
+        html += '<div style="padding:12px 14px;border-radius:14px;background:rgba(239,68,68,0.12);border:1px solid rgba(239,68,68,0.38);color:#fecaca;font-size:12px;line-height:1.45;display:flex;align-items:flex-start;gap:8px;">' +
+          '<span style="flex-shrink:0;margin-top:1px;">' + svgIcon('alert', 16, '') + '</span>' +
+          '<span>' + escapeHtml(state.castError) + '</span>' +
         '</div>';
       }
 
       if (state.castState === 'connected') {
         html += '<div style="padding:16px;border-radius:16px;background:rgba(6,78,59,0.45);border:1px solid rgba(16,185,129,0.4);display:flex;flex-direction:column;gap:10px;">' +
-          '<div style="color:#34d399;font-size:13px;font-weight:800;">Transmitindo em: ' + escapeHtml(state.castDevice || 'Smart TV') + '</div>' +
+          '<div style="color:#34d399;font-size:13px;font-weight:800;">Transmitindo diretamente pelo app em: ' + escapeHtml(state.castDevice || 'Smart TV') + '</div>' +
           '<button id="cast-disconnect-btn" type="button" class="btn-secondary-lg" style="border-color:rgba(239,68,68,0.35);color:#f87171;">Desconectar da TV</button>' +
         '</div>';
-      } else if (canRemote || canAirPlay) {
+      } else {
         html += '<div style="padding:16px;border-radius:16px;background:rgba(30,58,138,0.22);border:1px solid rgba(59,130,246,0.35);display:flex;flex-direction:column;gap:12px;">' +
-          '<div style="font-size:13px;font-weight:800;color:#fff;">Detectar &amp; Transmitir</div>' +
-          '<div style="font-size:12px;color:var(--text-muted);line-height:1.45;">Localiza aparelhos Chromecast, Android TV, Samsung Smart TV, LG webOS e Apple TV na mesma rede Wi-Fi.</div>' +
-          '<button id="cast-remote-btn" type="button" class="btn-primary-lg">' + svgIcon('cast', 18, '') + '<span>Buscar Dispositivos &amp; Transmitir</span></button>' +
+          '<div style="font-size:13px;font-weight:800;color:#fff;">Transmitir Direto pelo App</div>' +
+          '<div style="font-size:12px;color:var(--text-muted);line-height:1.45;">Procura Chromecast, Android TV, Samsung Smart TV, LG webOS e Apple TV na mesma rede Wi-Fi sem sair do ListenMusic.</div>' +
+          '<button id="cast-remote-btn" type="button" class="btn-primary-lg">' + svgIcon('cast', 18, '') + '<span>' + (state.castState === 'connecting' ? 'Buscando TVs...' : 'Buscar TV &amp; Transmitir') + '</span></button>' +
         '</div>';
       }
 
       html += '<div style="display:grid;grid-template-columns:1fr;gap:10px;">';
+      if (!isYt && canPres && state.castState !== 'connected') {
+        html += '<button id="cast-pres-btn" type="button" class="btn-secondary-lg">' + svgIcon('tv', 18, '') + '<span>Receptor TV (App)</span></button>';
+      }
       if (canPip) {
         html += '<button id="cast-pip-btn" type="button" class="btn-secondary-lg">' + svgIcon('pip', 18, '') + '<span>Janela Flutuante (Picture-in-Picture)</span></button>';
-      }
-      if (ytId) {
-        html += '<a href="https://www.youtube.com/watch?v=' + ytId + '" target="_blank" rel="noopener noreferrer" class="btn-secondary-lg" style="text-decoration:none;">' + svgIcon('tv', 18, '') + '<span>YouTube na TV / Parear</span>' + svgIcon('externalLink', 14, '') + '</a>';
       }
       html += '</div>';
 
       html += '<div style="padding:14px;border-radius:16px;background:rgba(255,255,255,0.03);border:1px solid var(--border);font-size:12px;color:var(--text-muted);line-height:1.5;">' +
-        '<strong>Dicas para detectar sua TV:</strong><br/>• Certifique-se de que a TV e este aparelho estão na mesma rede Wi-Fi.<br/>• Em Android APKs, vídeos locais também funcionam via espelhamento do sistema (Smart View / Transmitir Tela).' +
+        '<strong>Dicas para encontrar sua TV:</strong><br/>• Ligue a TV e conecte o celular/PC e a TV na mesma rede Wi-Fi (sem rede de convidados/VPN).<br/>• Para melhor detecção direta de Chromecast/Smart TV, use Google Chrome ou Microsoft Edge.<br/>• Vídeos locais do dispositivo também podem usar o espelhamento nativo (Smart View / Transmitir Tela).' +
       '</div>';
 
       body.innerHTML = html;
@@ -4522,20 +5590,16 @@
 
       var dBtn = document.getElementById('cast-disconnect-btn');
       if (dBtn) dBtn.onclick = function () {
-        state.castState = 'disconnected';
-        state.castDevice = null;
+        disconnectHtmlCast();
         document.getElementById('cast-modal').classList.add('hidden');
-        updatePlayerUI();
       };
       var rBtn = document.getElementById('cast-remote-btn');
       if (rBtn) rBtn.onclick = function () {
-        if (mediaEl.remote && mediaEl.remote.prompt) {
-          mediaEl.remote.prompt().catch(function () {
-            showToast('Use Transmitir / Smart View do seu aparelho para este arquivo local.', 'info');
-          });
-        } else if (typeof mediaEl.webkitShowPlaybackTargetPicker === 'function') {
-          mediaEl.webkitShowPlaybackTargetPicker();
-        }
+        requestHtmlCast(payload);
+      };
+      var presBtn = document.getElementById('cast-pres-btn');
+      if (presBtn) presBtn.onclick = function () {
+        requestHtmlCastPresentation(payload);
       };
       var pBtn = document.getElementById('cast-pip-btn');
       if (pBtn) pBtn.onclick = function () { togglePip(); };
@@ -4557,19 +5621,110 @@
       }
     }
 
+    function getNativeFullscreenEl() {
+      return document.fullscreenElement ||
+        document.webkitFullscreenElement ||
+        document.mozFullScreenElement ||
+        document.msFullscreenElement ||
+        null;
+    }
+
+    function isVideoFullscreenActive() {
+      var box = document.getElementById('video-floating');
+      return Boolean(state.isVideoFs || (box && (box.classList.contains('video-fullscreen-fallback') || getNativeFullscreenEl() === box)));
+    }
+
+    function syncVideoFullscreenUI() {
+      var active = isVideoFullscreenActive();
+      var box = document.getElementById('video-floating');
+      if (box) {
+        if (active) {
+          box.classList.remove('video-hidden');
+          if (!box.classList.contains('video-fullscreen-fallback') && getNativeFullscreenEl() !== box) {
+            box.classList.add('video-fullscreen-fallback');
+          }
+        } else {
+          box.classList.remove('video-fullscreen-fallback');
+        }
+      }
+      var hud = document.getElementById('yt-hud');
+      if (hud) {
+        if (active) hud.classList.add('yt-hud-fs');
+        else hud.classList.remove('yt-hud-fs');
+      }
+      if (active) {
+        document.body.style.overflow = 'hidden';
+        document.body.style.overscrollBehavior = 'none';
+      } else {
+        document.body.style.overflow = '';
+        document.body.style.overscrollBehavior = '';
+      }
+      var iconName = active ? 'minimize' : 'maximize';
+      var titleText = active ? 'Sair da Tela Cheia (F)' : 'Tela Cheia (F)';
+      var btnFloat = document.getElementById('vbtn-fs');
+      if (btnFloat) {
+        btnFloat.innerHTML = svgIcon(iconName, active ? 20 : 16, '');
+        btnFloat.title = titleText;
+      }
+      var btnBar = document.getElementById('btn-video-fs-bar');
+      if (btnBar) {
+        btnBar.innerHTML = svgIcon(iconName, 16, '');
+        btnBar.title = titleText;
+      }
+    }
+
+    function exitVideoFullscreen() {
+      state.isVideoFs = false;
+      var box = document.getElementById('video-floating');
+      if (box) box.classList.remove('video-fullscreen-fallback');
+      var fsEl = getNativeFullscreenEl();
+      if (fsEl) {
+        var exitFn = document.exitFullscreen || document.webkitExitFullscreen || document.mozCancelFullScreen || document.msExitFullscreen;
+        if (exitFn) {
+          try {
+            var res = exitFn.call(document);
+            if (res && res.catch) res.catch(function () {});
+          } catch (e) {}
+        }
+      }
+      syncVideoFullscreenUI();
+    }
+
     function toggleVideoFullscreen() {
       var box = document.getElementById('video-floating');
-      if (box.classList.contains('video-fullscreen-fallback')) {
-        box.classList.remove('video-fullscreen-fallback');
-        if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(function () {});
+      if (!box) return;
+      if (isVideoFullscreenActive()) {
+        exitVideoFullscreen();
         return;
       }
-      if (box.requestFullscreen) {
-        box.requestFullscreen().catch(function () {
-          box.classList.add('video-fullscreen-fallback');
-        });
-      } else {
-        box.classList.add('video-fullscreen-fallback');
+      state.showVideo = true;
+      state.isVideoFs = true;
+      box.classList.remove('video-hidden');
+      // Always enable CSS viewport-fill immediately so iframes/WebViews/constrained containers expand to 100vw x 100dvh
+      box.classList.add('video-fullscreen-fallback');
+      syncVideoFullscreenUI();
+
+      // iOS Safari native fullscreen only exists on <video>
+      var isYt = isYouTubeSong(state.currentSong);
+      var reqFn = box.requestFullscreen || box.webkitRequestFullscreen || box.mozRequestFullScreen || box.msRequestFullscreen;
+      if (reqFn) {
+        try {
+          var p = reqFn.call(box);
+          if (p && p.catch) {
+            p.catch(function () {
+              // Keep CSS fallback active!
+              if (!isYt && typeof mediaEl.webkitEnterFullscreen === 'function') {
+                try { mediaEl.webkitEnterFullscreen(); } catch (e) {}
+              }
+            });
+          }
+        } catch (e) {
+          if (!isYt && typeof mediaEl.webkitEnterFullscreen === 'function') {
+            try { mediaEl.webkitEnterFullscreen(); } catch (e2) {}
+          }
+        }
+      } else if (!isYt && typeof mediaEl.webkitEnterFullscreen === 'function') {
+        try { mediaEl.webkitEnterFullscreen(); } catch (e) {}
       }
     }
 
@@ -4628,10 +5783,16 @@
       document.getElementById('btn-eq-open').innerHTML = svgIcon('eq', 18, '');
       document.getElementById('fs-btn-prev').innerHTML = svgIcon('prev', 24, '', true);
       document.getElementById('fs-btn-next').innerHTML = svgIcon('next', 24, '', true);
-      document.getElementById('vbtn-cast').innerHTML = svgIcon('cast', 16, '');
-      document.getElementById('vbtn-pip').innerHTML = svgIcon('pip', 16, '');
+      document.getElementById('vbtn-cast').innerHTML = svgIcon('cast', 17, '');
+      document.getElementById('vbtn-pip').innerHTML = svgIcon('pip', 17, '');
       document.getElementById('vbtn-fs').innerHTML = svgIcon('maximize', 16, '');
-      document.getElementById('vbtn-close').innerHTML = svgIcon('x', 16, '');
+      document.getElementById('vbtn-close').innerHTML = svgIcon('x', 18, '');
+      document.getElementById('vbtn-prev').innerHTML = svgIcon('prev', 18, '', true);
+      document.getElementById('vbtn-play-center').innerHTML = svgIcon('play', 24, '', true);
+      document.getElementById('vbtn-next').innerHTML = svgIcon('next', 18, '', true);
+      document.getElementById('vbtn-play').innerHTML = svgIcon('play', 17, '', true);
+      document.getElementById('vbtn-next-sm').innerHTML = svgIcon('next', 15, '', true);
+      document.getElementById('vbtn-mute').innerHTML = svgIcon('volume', 17, '');
       document.getElementById('eq-title-icon').innerHTML = svgIcon('eq', 18, '');
       document.getElementById('btn-eq-close').innerHTML = svgIcon('x', 18, '');
       document.getElementById('cast-header-icon').innerHTML = svgIcon('cast', 20, '');
@@ -4711,6 +5872,8 @@
         }
         ds.isPlaying = false;
       });
+      exitVideoFullscreen();
+      disconnectHtmlCast();
       state.user = null;
       state.currentSong = null;
       state.isPlaying = false;
@@ -4801,28 +5964,340 @@
         } else if (isFinite(t) && state.duration > 0) {
           mediaEl.currentTime = t;
         }
+        if (isFinite(t) && state.duration > 0) {
+          sendHtmlCastCommand({ type: 'seek', time: t });
+        }
         state.isSeeking = false;
       };
     }
     bindSeek(document.getElementById('top-seek-slider'));
     bindSeek(document.getElementById('desktop-seek-slider'));
 
-    document.getElementById('btn-toggle-video').onclick = function () { state.showVideo = !state.showVideo; updatePlayerUI(); };
-    document.getElementById('vbtn-close').onclick = function () { state.showVideo = false; updatePlayerUI(); };
-    document.getElementById('btn-open-cast').onclick = openCastModal;
-    document.getElementById('vbtn-cast').onclick = openCastModal;
-    document.getElementById('btn-video-cast-stop').onclick = function () {
-      state.castState = 'disconnected';
-      state.castDevice = null;
+    document.getElementById('btn-toggle-video').onclick = function () {
+      if (state.showVideo && isVideoFullscreenActive()) exitVideoFullscreen();
+      state.showVideo = !state.showVideo;
       updatePlayerUI();
     };
+    document.getElementById('vbtn-close').onclick = function () {
+      if (isVideoFullscreenActive()) {
+        exitVideoFullscreen();
+      } else {
+        state.showVideo = false;
+        updatePlayerUI();
+      }
+    };
+    document.getElementById('btn-open-cast').onclick = function () { openCastModal(false); };
+    document.getElementById('vbtn-cast').onclick = function () { openCastModal(false); };
+    document.getElementById('btn-video-cast-stop').onclick = disconnectHtmlCast;
     document.getElementById('btn-cast-close').onclick = function () { document.getElementById('cast-modal').classList.add('hidden'); };
     document.getElementById('btn-cast-done').onclick = function () { document.getElementById('cast-modal').classList.add('hidden'); };
     document.getElementById('vbtn-pip').onclick = togglePip;
     document.getElementById('vbtn-fs').onclick = toggleVideoFullscreen;
     document.getElementById('btn-video-fs-bar').onclick = toggleVideoFullscreen;
-    mediaEl.onclick = togglePlayPause;
-    mediaEl.ondblclick = toggleVideoFullscreen;
+
+    // Unified YouTube-Style In-Video HUD Controller (Mobile Touch + Desktop Mouse)
+    (function setupYtVideoHud() {
+      var hud = document.getElementById('yt-hud');
+      var topBar = document.getElementById('yt-hud-top');
+      var botBar = document.getElementById('yt-hud-bottom');
+      var progWrap = document.getElementById('yt-progress-wrap');
+      var progHover = document.getElementById('yt-progress-hover');
+      var progTip = document.getElementById('yt-progress-tip');
+      var speedBtn = document.getElementById('vbtn-speed');
+      var speedMenu = document.getElementById('yt-speed-menu');
+      var volSlider = document.getElementById('yt-vol-slider');
+      var skipLeft = document.getElementById('yt-skip-left');
+      var skipRight = document.getElementById('yt-skip-right');
+      var hideTimer = null;
+      var skipTimer = null;
+      var tapTimer = null;
+      var lastTap = { time: 0, x: 0 };
+      var lastPointerType = 'mouse';
+      var hoveringBar = false;
+      var scrubbing = false;
+      var lastScrubFrac = 0;
+
+      function scheduleHide(ms) {
+        if (hideTimer) clearTimeout(hideTimer);
+        if (state.isPlaying && !scrubbing && !hoveringBar && speedMenu.classList.contains('hidden')) {
+          hideTimer = setTimeout(function () {
+            if (state.isPlaying && !scrubbing && !hoveringBar && speedMenu.classList.contains('hidden')) {
+              hud.classList.add('yt-hud-hidden');
+            }
+          }, ms || 2800);
+        }
+      }
+
+      function wakeHud() {
+        if (!hud) return;
+        hud.classList.remove('yt-hud-hidden');
+        scheduleHide(2800);
+      }
+
+      function seekToSeconds(sec) {
+        var dur = state.duration || 0;
+        if (!isFinite(sec) || sec < 0) sec = 0;
+        if (dur > 0 && sec > dur) sec = dur;
+        if (isYouTubeSong(state.currentSong)) {
+          var iframe = document.getElementById('yt-embed-iframe');
+          if (iframe && iframe.contentWindow) {
+            iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'seekTo', args: [sec, true] }), '*');
+          }
+        } else if (dur > 0) {
+          try { mediaEl.currentTime = sec; } catch (e) {}
+        }
+        if (dur > 0) state.played = sec / dur;
+        sendHtmlCastCommand({ type: 'seek', time: sec });
+        updateProgressUI();
+      }
+
+      function seekDelta(delta) {
+        var dur = state.duration || 0;
+        if (!dur) return;
+        var cur = isYouTubeSong(state.currentSong) ? (state.played * dur) : (mediaEl.currentTime || (state.played * dur));
+        seekToSeconds(Math.max(0, Math.min(dur, cur + delta)));
+      }
+
+      function flashSkip(side) {
+        var el = side === 'left' ? skipLeft : skipRight;
+        if (!el) return;
+        skipLeft.classList.add('hidden');
+        skipRight.classList.add('hidden');
+        el.innerHTML = svgIcon(side === 'left' ? 'rotateCcw' : 'rotateCw', isVideoFullscreenActive() ? 32 : 20, '') +
+          '<span style="margin-top:4px;">' + (side === 'left' ? '-10s' : '+10s') + '</span>';
+        el.classList.remove('hidden');
+        if (skipTimer) clearTimeout(skipTimer);
+        skipTimer = setTimeout(function () {
+          skipLeft.classList.add('hidden');
+          skipRight.classList.add('hidden');
+        }, 650);
+      }
+
+      function setPlaybackRate(rate) {
+        state.playbackRate = rate;
+        try { mediaEl.playbackRate = rate; } catch (e) {}
+        if (isYouTubeSong(state.currentSong)) {
+          var iframe = document.getElementById('yt-embed-iframe');
+          if (iframe && iframe.contentWindow) {
+            iframe.contentWindow.postMessage(JSON.stringify({ event: 'command', func: 'setPlaybackRate', args: [rate] }), '*');
+          }
+        }
+        if (speedBtn) speedBtn.textContent = rate + 'x';
+        speedMenu.querySelectorAll('.yt-speed-opt').forEach(function (b) {
+          b.classList.toggle('active', parseFloat(b.getAttribute('data-rate')) === rate);
+        });
+      }
+
+      function fracFromX(clientX) {
+        var r = progWrap.getBoundingClientRect();
+        if (r.width <= 0) return 0;
+        return Math.max(0, Math.min(1, (clientX - r.left) / r.width));
+      }
+
+      function updateTip(f) {
+        if (state.duration > 0) {
+          progTip.textContent = formatTime(f * state.duration);
+          progTip.style.left = Math.max(8, Math.min(92, f * 100)) + '%';
+          progTip.classList.remove('hidden');
+        }
+      }
+
+      function startScrubAt(clientX) {
+        scrubbing = true;
+        state.isSeeking = true;
+        progWrap.classList.add('scrubbing');
+        var f = fracFromX(clientX);
+        lastScrubFrac = f;
+        state.played = f;
+        updateProgressUI();
+        updateTip(f);
+        if (hideTimer) clearTimeout(hideTimer);
+        hud.classList.remove('yt-hud-hidden');
+      }
+
+      function onGlobalScrubMove(e) {
+        if (!scrubbing) return;
+        var clientX = (e.touches && e.touches[0]) ? e.touches[0].clientX :
+          (e.changedTouches && e.changedTouches[0]) ? e.changedTouches[0].clientX : e.clientX;
+        if (typeof clientX !== 'number') return;
+        var f = fracFromX(clientX);
+        lastScrubFrac = f;
+        state.played = f;
+        progHover.style.width = (f * 100) + '%';
+        updateProgressUI();
+        updateTip(f);
+      }
+
+      function onGlobalScrubEnd() {
+        if (!scrubbing) return;
+        scrubbing = false;
+        state.isSeeking = false;
+        progWrap.classList.remove('scrubbing');
+        progTip.classList.add('hidden');
+        progHover.style.width = '0%';
+        seekToSeconds(lastScrubFrac * (state.duration || 0));
+        wakeHud();
+      }
+
+      window.addEventListener('pointermove', onGlobalScrubMove, { passive: true });
+      window.addEventListener('pointerup', onGlobalScrubEnd);
+      window.addEventListener('pointercancel', onGlobalScrubEnd);
+      window.addEventListener('touchmove', onGlobalScrubMove, { passive: true });
+      window.addEventListener('touchend', onGlobalScrubEnd);
+      window.addEventListener('touchcancel', onGlobalScrubEnd);
+
+      if (topBar) {
+        topBar.addEventListener('click', function (e) { e.stopPropagation(); });
+        topBar.addEventListener('mouseenter', function () {
+          if (lastPointerType !== 'touch') { hoveringBar = true; wakeHud(); }
+        });
+        topBar.addEventListener('mouseleave', function () {
+          if (lastPointerType !== 'touch') { hoveringBar = false; wakeHud(); }
+        });
+      }
+      if (botBar) {
+        botBar.addEventListener('click', function (e) { e.stopPropagation(); });
+        botBar.addEventListener('mouseenter', function () {
+          if (lastPointerType !== 'touch') { hoveringBar = true; wakeHud(); }
+        });
+        botBar.addEventListener('mouseleave', function () {
+          if (lastPointerType !== 'touch') {
+            hoveringBar = false;
+            progHover.style.width = '0%';
+            progTip.classList.add('hidden');
+            wakeHud();
+          }
+        });
+      }
+
+      document.getElementById('vbtn-prev').onclick = function (e) { e.stopPropagation(); playPrev(); wakeHud(); };
+      document.getElementById('vbtn-next').onclick = function (e) { e.stopPropagation(); playNext(); wakeHud(); };
+      document.getElementById('vbtn-next-sm').onclick = function (e) { e.stopPropagation(); playNext(); wakeHud(); };
+      document.getElementById('vbtn-play-center').onclick = function (e) { e.stopPropagation(); togglePlayPause(); wakeHud(); };
+      document.getElementById('vbtn-play').onclick = function (e) { e.stopPropagation(); togglePlayPause(); wakeHud(); };
+      document.getElementById('vbtn-mute').onclick = function (e) {
+        e.stopPropagation();
+        state.isMuted = !state.isMuted;
+        applyVolume();
+        updatePlayerUI();
+        wakeHud();
+      };
+      if (volSlider) {
+        volSlider.oninput = function (e) {
+          state.volume = parseFloat(e.target.value);
+          state.isMuted = state.volume === 0;
+          document.getElementById('volume-slider').value = state.volume;
+          applyVolume();
+          updatePlayerUI();
+          wakeHud();
+        };
+      }
+
+      if (speedBtn && speedMenu) {
+        speedBtn.onclick = function (e) {
+          e.stopPropagation();
+          speedMenu.classList.toggle('hidden');
+          if (hideTimer) clearTimeout(hideTimer);
+          hud.classList.remove('yt-hud-hidden');
+        };
+        speedMenu.querySelectorAll('.yt-speed-opt').forEach(function (opt) {
+          opt.onclick = function (e) {
+            e.stopPropagation();
+            setPlaybackRate(parseFloat(opt.getAttribute('data-rate')));
+            speedMenu.classList.add('hidden');
+            wakeHud();
+          };
+        });
+      }
+
+      if (progWrap) {
+        progWrap.addEventListener('pointerdown', function (e) {
+          e.stopPropagation();
+          lastPointerType = e.pointerType || 'mouse';
+          startScrubAt(e.clientX);
+        });
+        progWrap.addEventListener('touchstart', function (e) {
+          e.stopPropagation();
+          lastPointerType = 'touch';
+          if (e.touches && e.touches[0]) startScrubAt(e.touches[0].clientX);
+        }, { passive: true });
+        progWrap.addEventListener('pointermove', function (e) {
+          e.stopPropagation();
+          if (e.pointerType === 'touch') return;
+          var f = fracFromX(e.clientX);
+          progHover.style.width = (f * 100) + '%';
+          updateTip(f);
+        });
+        progWrap.addEventListener('mouseleave', function () {
+          if (!scrubbing && lastPointerType !== 'touch') {
+            progHover.style.width = '0%';
+            progTip.classList.add('hidden');
+          }
+        });
+      }
+
+      if (hud) {
+        hud.addEventListener('pointerdown', function (e) {
+          lastPointerType = e.pointerType || 'mouse';
+        });
+        hud.addEventListener('pointermove', function (e) {
+          lastPointerType = e.pointerType || 'mouse';
+          if (e.pointerType === 'mouse') wakeHud();
+        });
+        hud.addEventListener('mouseleave', function () {
+          if (lastPointerType === 'touch') return;
+          hoveringBar = false;
+          if (speedMenu) speedMenu.classList.add('hidden');
+          if (state.isPlaying && !scrubbing) {
+            scheduleHide(550);
+          }
+        });
+        hud.addEventListener('click', function (e) {
+          if (speedMenu && !speedMenu.classList.contains('hidden')) {
+            speedMenu.classList.add('hidden');
+            return;
+          }
+          var isTouch = (lastPointerType === 'touch') || (e.pointerType === 'touch') || (window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+          var r = hud.getBoundingClientRect();
+          var relX = r.width > 0 ? (e.clientX - r.left) / r.width : 0.5;
+          var now = Date.now();
+          if (isTouch) {
+            if (now - lastTap.time < 280) {
+              if (tapTimer) clearTimeout(tapTimer);
+              lastTap.time = 0;
+              if (relX < 0.35) { seekDelta(-10); flashSkip('left'); wakeHud(); return; }
+              if (relX > 0.65) { seekDelta(10); flashSkip('right'); wakeHud(); return; }
+              toggleVideoFullscreen();
+              return;
+            }
+            lastTap = { time: now, x: relX };
+            if (tapTimer) clearTimeout(tapTimer);
+            tapTimer = setTimeout(function () {
+              if (!state.isPlaying) { wakeHud(); return; }
+              if (hud.classList.contains('yt-hud-hidden')) wakeHud();
+              else {
+                if (hideTimer) clearTimeout(hideTimer);
+                hud.classList.add('yt-hud-hidden');
+              }
+            }, 250);
+            return;
+          }
+          if (e.detail === 2) {
+            if (tapTimer) clearTimeout(tapTimer);
+            toggleVideoFullscreen();
+            return;
+          }
+          if (tapTimer) clearTimeout(tapTimer);
+          tapTimer = setTimeout(function () {
+            togglePlayPause();
+            wakeHud();
+          }, 180);
+        });
+      }
+
+      window.__lmVideoSeekDelta = seekDelta;
+      window.__lmVideoWakeHud = wakeHud;
+    })();
 
     // Equalizer modal
     document.getElementById('btn-eq-open').onclick = function () {
@@ -4923,8 +6398,73 @@
     window.addEventListener('click', resumeAudioContexts);
     window.addEventListener('online', updateOnlineState);
     window.addEventListener('offline', updateOnlineState);
+    function onNativeFsChange() {
+      var box = document.getElementById('video-floating');
+      var fsEl = getNativeFullscreenEl();
+      if (fsEl === box) {
+        state.isVideoFs = true;
+      } else if (!fsEl) {
+        state.isVideoFs = false;
+      }
+      syncVideoFullscreenUI();
+    }
+    document.addEventListener('fullscreenchange', onNativeFsChange);
+    document.addEventListener('webkitfullscreenchange', onNativeFsChange);
+    document.addEventListener('mozfullscreenchange', onNativeFsChange);
+    document.addEventListener('MSFullscreenChange', onNativeFsChange);
+    document.addEventListener('keydown', function (e) {
+      var t = e.target;
+      var typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable);
+      if (e.key === 'Escape' && isVideoFullscreenActive()) {
+        exitVideoFullscreen();
+        return;
+      }
+      if (typing || (!isVideoFullscreenActive() && !state.showVideo) || !state.currentSong) return;
+      var isVid = state.currentSong.type === 'video' || (state.currentSong.mimeType && state.currentSong.mimeType.indexOf('video/') === 0) || isYouTubeSong(state.currentSong);
+      if (!isVid) return;
+      var k = e.key.toLowerCase();
+      if (e.key === ' ' || k === 'k') {
+        e.preventDefault();
+        togglePlayPause();
+        if (window.__lmVideoWakeHud) window.__lmVideoWakeHud();
+      } else if (k === 'f') {
+        e.preventDefault();
+        toggleVideoFullscreen();
+      } else if (k === 'm') {
+        e.preventDefault();
+        state.isMuted = !state.isMuted;
+        applyVolume();
+        updatePlayerUI();
+      } else if (k === 'j' && window.__lmVideoSeekDelta) {
+        e.preventDefault();
+        window.__lmVideoSeekDelta(-10);
+      } else if (k === 'l' && window.__lmVideoSeekDelta) {
+        e.preventDefault();
+        window.__lmVideoSeekDelta(10);
+      } else if (e.key === 'ArrowLeft' && window.__lmVideoSeekDelta) {
+        e.preventDefault();
+        window.__lmVideoSeekDelta(-5);
+      } else if (e.key === 'ArrowRight' && window.__lmVideoSeekDelta) {
+        e.preventDefault();
+        window.__lmVideoSeekDelta(5);
+      } else if (e.key === 'ArrowUp' && isVideoFullscreenActive()) {
+        e.preventDefault();
+        state.volume = Math.min(1, state.volume + 0.05);
+        state.isMuted = false;
+        applyVolume();
+        updatePlayerUI();
+      } else if (e.key === 'ArrowDown' && isVideoFullscreenActive()) {
+        e.preventDefault();
+        state.volume = Math.max(0, state.volume - 0.05);
+        state.isMuted = state.volume === 0;
+        applyVolume();
+        updatePlayerUI();
+      }
+    });
+
     initIcons();
     updateOnlineState();
+    initHtmlCastSupport();
 
     if (state.user) {
       enterApp(state.user.displayName);

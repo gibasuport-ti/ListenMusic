@@ -173,7 +173,7 @@ export default function App() {
           </main>
         </div>
 
-        <div id="player-controls-container" className="z-20">
+        <div id="player-controls-container" className="relative">
           <Player 
             id="audio-player"
             currentSong={currentSong} 

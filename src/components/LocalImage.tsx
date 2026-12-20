@@ -3,6 +3,7 @@ import { getMediaLocal } from '@/src/lib/localDb';
 
 interface LocalImageProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   src?: string;
+  alt?: string;
   fallback?: React.ReactNode;
   className?: string;
 }
