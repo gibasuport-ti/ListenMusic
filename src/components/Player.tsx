@@ -70,9 +70,16 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
     connectedDevice,
     discoveryState,
     castError,
+    hasCustomCastReceiver,
     isPresentationSupported,
+    tvSessionCode,
+    tvSessionUrl,
+    tvPairingStatus,
+    tvPairingError,
     requestCast,
     requestCastPresentation,
+    startTvCodeSession,
+    connectToTvCode,
     sendCastCommand,
     disconnectCast,
     clearCastError,
@@ -104,16 +111,24 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
         ? currentSong.coverUrl
         : undefined;
 
+    const blobUrl =
+      !isYt && activeUrl && activeUrl.startsWith('blob:')
+        ? activeUrl
+        : undefined;
+
     return {
       videoId: ytId || undefined,
       mediaUrl: httpMediaUrl,
+      blobUrl,
       title: currentSong?.title || 'ListenMusic',
+      artist: currentSong?.artist || 'ListenMusic',
       subtitle: currentSong?.artist || 'ListenMusic',
       coverUrl,
       contentType: (currentSong as any)?.mimeType || (currentSong?.type === 'video' ? 'video/mp4' : 'audio/mpeg'),
       currentTime: mediaRef.current?.currentTime || (played * duration) || 0,
       volume: isMuted ? 0 : volume,
       muted: isMuted,
+      rate: playbackRate,
     };
   };
 
@@ -124,6 +139,9 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
   const handlePromptPresentation = () => {
     requestCastPresentation(buildCastPayload());
   };
+
+  const handleStartTvCode = () => startTvCodeSession(buildCastPayload());
+  const handleConnectTvCode = (code: string) => connectToTvCode(code, buildCastPayload());
 
   const handleTogglePip = async () => {
     const media = mediaRef.current;
@@ -619,10 +637,30 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
     sendCastCommand({ type: isPlaying ? 'play' : 'pause' });
   }, [isPlaying, connectionState]);
 
+  const lastCastSongKeyRef = useRef<string | null>(null);
+  const prevCastStateRef = useRef<string>('disconnected');
   useEffect(() => {
-    if (connectionState !== 'connected' || !currentSong) return;
-    sendCastCommand({ type: 'load', ...buildCastPayload() });
-  }, [currentSong?.id]);
+    const prevState = prevCastStateRef.current;
+    prevCastStateRef.current = connectionState;
+
+    if (connectionState !== 'connected' || !currentSong) {
+      lastCastSongKeyRef.current = null;
+      return;
+    }
+    const payload = buildCastPayload();
+    const isLocalTrack = currentSong.source === 'local' && !payload.videoId;
+    if (isLocalTrack && !payload.mediaUrl && !payload.blobUrl) return;
+    const syncKey = `${currentSong.id}|${payload.videoId || payload.mediaUrl || payload.blobUrl || ''}`;
+
+    // Initial connection already triggers load in useCast — avoid interrupting CC1AD845 / TV player
+    if (prevState !== 'connected' && lastCastSongKeyRef.current === null) {
+      lastCastSongKeyRef.current = syncKey;
+      return;
+    }
+    if (lastCastSongKeyRef.current === syncKey) return;
+    lastCastSongKeyRef.current = syncKey;
+    sendCastCommand({ type: 'load', ...payload });
+  }, [currentSong?.id, activeUrl, connectionState]);
 
   // Lock background page scroll while fullscreen video is open on mobile
   useEffect(() => {
@@ -1425,8 +1463,15 @@ export function Player({ currentSong, isPlaying, setIsPlaying, onNext, onPreviou
         castError={castError}
         isPresentationSupported={isPresentationSupported}
         isYouTube={Boolean(isYouTube)}
+        hasCustomCastReceiver={hasCustomCastReceiver}
+        tvSessionCode={tvSessionCode}
+        tvSessionUrl={tvSessionUrl}
+        tvPairingStatus={tvPairingStatus}
+        tvPairingError={tvPairingError}
         onPromptCast={handlePromptCast}
         onPromptPresentation={handlePromptPresentation}
+        onStartTvCode={handleStartTvCode}
+        onConnectTvCode={handleConnectTvCode}
         onDisconnectCast={disconnectCast}
         onTogglePictureInPicture={handleTogglePip}
         isPipActive={isPipActive}

@@ -5035,10 +5035,18 @@
     }
 
     var HTML_CAST_APP_ID = 'CC1AD845';
+    var HTML_CAST_CUSTOM_NS = 'urn:x-cast:com.listenmusic.tv';
+    var htmlCustomCastAppId = null;
+    var htmlAppliedCastAppId = null;
     var htmlCastConn = null;
     var htmlGCastReady = false;
     var htmlPendingCastPayload = null;
     var htmlAvailabilityWatchId = null;
+    var htmlTvCode = null;
+    var htmlTvUrl = null;
+    var htmlTvEs = null;
+    var htmlTvPairingError = null;
+    var htmlTvPairingStatus = 'idle';
 
     function isHttpProtocol() {
       return window.location.protocol === 'http:' || window.location.protocol === 'https:';
@@ -5065,8 +5073,10 @@
       }
       var isVid = song.type === 'video' || (song.mimeType && song.mimeType.indexOf('video/') === 0) || Boolean(ytId);
       var mime = song.mimeType || (rawUrl.indexOf('.webm') !== -1 ? 'video/webm' : (isVid ? 'video/mp4' : 'audio/mpeg'));
+      var blobUrl = (!ytId && mediaEl.currentSrc && mediaEl.currentSrc.indexOf('blob:') === 0) ? mediaEl.currentSrc : undefined;
       return {
         mediaUrl: rawUrl || undefined,
+        blobUrl: blobUrl,
         videoId: ytId || undefined,
         title: song.title || 'ListenMusic',
         subtitle: song.artist || 'ListenMusic',
@@ -5093,33 +5103,251 @@
       return base.toString();
     }
 
-    function loadMediaIntoHtmlGoogleCast(session, payload) {
-      if (!session || !payload || !payload.mediaUrl || !/^https?:\/\//i.test(payload.mediaUrl)) return Promise.resolve(false);
-      if (!window.chrome || !window.chrome.cast || !window.chrome.cast.media) return Promise.resolve(false);
-      try {
-        var contentType = payload.contentType || (payload.mediaUrl.indexOf('.webm') !== -1 ? 'video/webm' : 'video/mp4');
-        var mediaInfo = new window.chrome.cast.media.MediaInfo(payload.mediaUrl, contentType);
-        mediaInfo.metadata = new window.chrome.cast.media.GenericMediaMetadata();
-        mediaInfo.metadata.title = payload.title || 'ListenMusic';
-        mediaInfo.metadata.subtitle = payload.subtitle || 'ListenMusic';
-        if (payload.coverUrl && /^https?:\/\//i.test(payload.coverUrl)) {
-          mediaInfo.metadata.images = [{ url: payload.coverUrl }];
-        }
-        mediaInfo.streamType = window.chrome.cast.media.StreamType.BUFFERED;
-        mediaInfo.contentType = contentType;
+    var htmlUploadedMedia = null;
+    var htmlUploadPromise = null;
 
-        var req = new window.chrome.cast.media.LoadRequest(mediaInfo);
-        req.autoplay = true;
-        if (typeof payload.currentTime === 'number' && isFinite(payload.currentTime) && payload.currentTime > 0) {
-          req.currentTime = payload.currentTime;
-        }
-        return session.loadMedia(req).then(function () { return true; }).catch(function () { return false; });
-      } catch (e) {
-        return Promise.resolve(false);
+    function cleanupHtmlUploadedMedia() {
+      if (!htmlUploadedMedia) return;
+      var oldId = htmlUploadedMedia.mediaId;
+      htmlUploadedMedia = null;
+      htmlUploadPromise = null;
+      if (isHttpProtocol()) {
+        fetch('/api/tv/media/' + encodeURIComponent(oldId), { method: 'DELETE' }).catch(function () {});
       }
     }
 
+    function ensureHtmlPlayableHttpUrl(payload) {
+      if (!payload) return Promise.resolve(null);
+      if (payload.mediaUrl && /^https?:\/\//i.test(payload.mediaUrl)) return Promise.resolve(payload);
+      if (payload.videoId) return Promise.resolve(payload);
+      var localSrc = payload.blobUrl;
+      if (!localSrc || localSrc.indexOf('blob:') !== 0 || !isHttpProtocol()) return Promise.resolve(payload);
+      if (htmlUploadedMedia && htmlUploadedMedia.sourceKey === localSrc) {
+        return Promise.resolve(Object.assign({}, payload, { mediaUrl: htmlUploadedMedia.url, contentType: htmlUploadedMedia.contentType }));
+      }
+      if (htmlUploadPromise && htmlUploadPromise.sourceKey === localSrc) {
+        return htmlUploadPromise.promise.then(function (resolved) {
+          return resolved ? Object.assign({}, payload, { mediaUrl: resolved.mediaUrl, contentType: resolved.contentType }) : payload;
+        });
+      }
+      showToast('Preparando vídeo/áudio para a TV...', 'info');
+      var p = fetch(localSrc).then(function (r) { return r.blob(); }).then(function (blob) {
+        if (!blob || blob.size === 0) throw new Error('Arquivo vazio');
+        if (blob.size > 150 * 1024 * 1024) throw new Error('Arquivo acima de 150 MB');
+        var mime = (blob.type && (blob.type.indexOf('video/') === 0 || blob.type.indexOf('audio/') === 0))
+          ? blob.type.split(';')[0]
+          : (payload.contentType || 'video/mp4');
+        return fetch('/api/tv/media', {
+          method: 'POST',
+          headers: { 'Content-Type': mime },
+          body: blob
+        }).then(function (ur) {
+          if (!ur.ok) throw new Error('Falha ao enviar mídia para a TV');
+          return ur.json();
+        }).then(function (data) {
+          var fullUrl = window.location.origin + data.url;
+          if (htmlUploadedMedia && htmlUploadedMedia.mediaId !== data.mediaId) {
+            fetch('/api/tv/media/' + encodeURIComponent(htmlUploadedMedia.mediaId), { method: 'DELETE' }).catch(function () {});
+          }
+          htmlUploadedMedia = { sourceKey: localSrc, mediaId: data.mediaId, url: fullUrl, contentType: data.contentType || mime };
+          return Object.assign({}, payload, { mediaUrl: fullUrl, contentType: data.contentType || mime });
+        });
+      }).catch(function () {
+        return payload;
+      }).then(function (res) {
+        if (htmlUploadPromise && htmlUploadPromise.sourceKey === localSrc) htmlUploadPromise = null;
+        return res;
+      });
+      htmlUploadPromise = { sourceKey: localSrc, promise: p };
+      return p;
+    }
+
+    function loadMediaIntoHtmlGoogleCast(session, payload) {
+      if (!session) return Promise.resolve(false);
+      return ensureHtmlPlayableHttpUrl(payload).then(function (resolved) {
+        if (!resolved) return false;
+        if (htmlCustomCastAppId && typeof session.sendMessage === 'function') {
+          if (resolved.videoId || (resolved.mediaUrl && /^https?:\/\//i.test(resolved.mediaUrl))) {
+            return Promise.resolve(session.sendMessage(HTML_CAST_CUSTOM_NS, {
+              type: 'load',
+              videoId: resolved.videoId,
+              mediaUrl: resolved.mediaUrl,
+              title: resolved.title || 'ListenMusic',
+              artist: resolved.subtitle || 'ListenMusic',
+              currentTime: resolved.currentTime || 0,
+              volume: typeof resolved.volume === 'number' ? resolved.volume : 1,
+              muted: Boolean(resolved.muted),
+              rate: typeof resolved.rate === 'number' ? resolved.rate : 1
+            })).then(function () { return true; }).catch(function () { return false; });
+          }
+          return false;
+        }
+        if (!resolved.mediaUrl || !/^https?:\/\//i.test(resolved.mediaUrl)) return false;
+        if (!window.chrome || !window.chrome.cast || !window.chrome.cast.media) return false;
+        try {
+          var contentType = resolved.contentType || (resolved.mediaUrl.indexOf('.webm') !== -1 ? 'video/webm' : 'video/mp4');
+          var mediaInfo = new window.chrome.cast.media.MediaInfo(resolved.mediaUrl, contentType);
+          mediaInfo.metadata = new window.chrome.cast.media.GenericMediaMetadata();
+          mediaInfo.metadata.title = resolved.title || 'ListenMusic';
+          mediaInfo.metadata.subtitle = resolved.subtitle || 'ListenMusic';
+          if (resolved.coverUrl && /^https?:\/\//i.test(resolved.coverUrl)) {
+            mediaInfo.metadata.images = [{ url: resolved.coverUrl }];
+          }
+          mediaInfo.streamType = window.chrome.cast.media.StreamType.BUFFERED;
+          mediaInfo.contentType = contentType;
+
+          var req = new window.chrome.cast.media.LoadRequest(mediaInfo);
+          req.autoplay = true;
+          if (typeof resolved.currentTime === 'number' && isFinite(resolved.currentTime) && resolved.currentTime > 0) {
+            req.currentTime = resolved.currentTime;
+          }
+          return session.loadMedia(req).then(function () { return true; }).catch(function () { return false; });
+        } catch (e) {
+          return false;
+        }
+      });
+    }
+
+    function sendHtmlTvRelayCommand(code, cmd) {
+      if (!code || !isHttpProtocol()) return Promise.resolve(false);
+      return fetch('/api/tv/session/' + encodeURIComponent(code) + '/command', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cmd)
+      }).then(function (r) { return r.ok; }).catch(function () { return false; });
+    }
+    function attachHtmlTvSse(code, payload) {
+      if (htmlTvEs) {
+        try { htmlTvEs.close(); } catch (e) {}
+      }
+      try {
+        htmlTvEs = new EventSource('/api/tv/session/' + encodeURIComponent(code) + '/events?role=controller');
+        htmlTvEs.addEventListener('tv_status', function (ev) {
+          try {
+            var data = JSON.parse(ev.data);
+            if (data.closed) {
+              htmlTvCode = null;
+              htmlTvUrl = null;
+              htmlTvPairingStatus = 'idle';
+              if (state.castMode === 'tv-code') {
+                state.castState = 'disconnected';
+                state.castDevice = null;
+                state.castMode = null;
+              }
+            } else if (data.tvConnected) {
+              htmlTvPairingStatus = 'connected';
+              state.castState = 'connected';
+              state.castMode = 'tv-code';
+              state.castDevice = 'Smart TV (' + code.slice(0, 3) + ' ' + code.slice(3) + ')';
+              state.castError = null;
+              htmlTvPairingError = null;
+              var lp = payload || htmlPendingCastPayload;
+              if (lp && (lp.videoId || lp.blobUrl || (lp.mediaUrl && /^https?:\/\//i.test(lp.mediaUrl)))) {
+                ensureHtmlPlayableHttpUrl(lp).then(function (resolved) {
+                  if (resolved && (resolved.videoId || (resolved.mediaUrl && /^https?:\/\//i.test(resolved.mediaUrl)))) {
+                    sendHtmlTvRelayCommand(code, Object.assign({ type: 'load', artist: resolved.subtitle }, resolved));
+                  }
+                });
+              }
+              showToast('Smart TV conectada pelo código!', 'success');
+            } else {
+              htmlTvPairingStatus = 'waiting';
+              if (state.castMode === 'tv-code') state.castState = 'connecting';
+            }
+            updatePlayerUI();
+            refreshOpenCastModal();
+          } catch (e) {}
+        });
+      } catch (e) {}
+    }
+    function startHtmlTvCode(payload) {
+      htmlTvPairingError = null;
+      state.castError = null;
+      htmlPendingCastPayload = payload || null;
+      if (!isHttpProtocol()) {
+        htmlTvPairingError = 'Abra o ListenMusic pela versão web (HTTP/HTTPS) para usar o código da Smart TV.';
+        refreshOpenCastModal();
+        return;
+      }
+      fetch('/api/tv/session', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      }).then(function (r) { return r.json(); }).then(function (data) {
+        if (!data || !/^\d{6}$/.test(String(data.code || ''))) throw new Error('bad code');
+        htmlTvCode = String(data.code);
+        htmlTvUrl = window.location.origin + '/tv?code=' + htmlTvCode;
+        htmlTvPairingStatus = data.tvConnected ? 'connected' : 'waiting';
+        if (payload && (payload.videoId || payload.blobUrl || (payload.mediaUrl && /^https?:\/\//i.test(payload.mediaUrl)))) {
+          ensureHtmlPlayableHttpUrl(payload).then(function (resolved) {
+            if (resolved && (resolved.videoId || (resolved.mediaUrl && /^https?:\/\//i.test(resolved.mediaUrl)))) {
+              sendHtmlTvRelayCommand(htmlTvCode, Object.assign({ type: 'load', artist: resolved.subtitle }, resolved));
+            }
+          });
+        }
+        attachHtmlTvSse(htmlTvCode, payload);
+        refreshOpenCastModal();
+      }).catch(function () {
+        htmlTvPairingError = 'Sem conexão com o servidor para gerar o código da TV.';
+        refreshOpenCastModal();
+      });
+    }
+    function connectHtmlTvCode(rawCode, payload) {
+      var clean = String(rawCode || '').replace(/\D/g, '');
+      if (clean.length !== 6) {
+        htmlTvPairingError = 'Digite os 6 números exibidos na tela da sua TV.';
+        refreshOpenCastModal();
+        return;
+      }
+      htmlTvPairingError = null;
+      state.castError = null;
+      htmlPendingCastPayload = payload || null;
+      if (!isHttpProtocol()) {
+        htmlTvPairingError = 'Abra o ListenMusic pela versão web (HTTP/HTTPS) para conectar por código.';
+        refreshOpenCastModal();
+        return;
+      }
+      fetch('/api/tv/session/' + encodeURIComponent(clean)).then(function (r) {
+        if (r.status === 404) {
+          htmlTvPairingError = 'Código não encontrado. Abra /tv na Smart TV e confira os 6 números.';
+          refreshOpenCastModal();
+          return null;
+        }
+        return r.json();
+      }).then(function (info) {
+        if (!info) return;
+        htmlTvCode = clean;
+        htmlTvUrl = window.location.origin + '/tv?code=' + clean;
+        attachHtmlTvSse(clean, payload);
+        if (payload && (payload.videoId || payload.blobUrl || (payload.mediaUrl && /^https?:\/\//i.test(payload.mediaUrl)))) {
+          ensureHtmlPlayableHttpUrl(payload).then(function (resolved) {
+            if (resolved && (resolved.videoId || (resolved.mediaUrl && /^https?:\/\//i.test(resolved.mediaUrl)))) {
+              sendHtmlTvRelayCommand(clean, Object.assign({ type: 'load', artist: resolved.subtitle }, resolved));
+            }
+          });
+        }
+        if (info.tvConnected) {
+          htmlTvPairingStatus = 'connected';
+          state.castState = 'connected';
+          state.castMode = 'tv-code';
+          state.castDevice = 'Smart TV (' + clean.slice(0, 3) + ' ' + clean.slice(3) + ')';
+          showToast('Transmitindo diretamente para sua Smart TV!', 'success');
+        } else {
+          htmlTvPairingStatus = 'waiting';
+          state.castState = 'connecting';
+        }
+        updatePlayerUI();
+        refreshOpenCastModal();
+      }).catch(function () {
+        htmlTvPairingError = 'Erro de rede ao conectar à Smart TV.';
+        refreshOpenCastModal();
+      });
+    }
     function sendHtmlCastCommand(cmd) {
+      if (htmlTvCode && state.castMode === 'tv-code') {
+        sendHtmlTvRelayCommand(htmlTvCode, cmd);
+        return true;
+      }
       if (htmlCastConn && htmlCastConn.state === 'connected') {
         try {
           htmlCastConn.send(JSON.stringify(cmd));
@@ -5129,6 +5357,19 @@
       if (state.castMode === 'google-cast' && window.cast && window.cast.framework && window.cast.framework.CastContext) {
         try {
           var session = window.cast.framework.CastContext.getInstance().getCurrentSession();
+          if (session && htmlCustomCastAppId && typeof session.sendMessage === 'function') {
+            if (cmd.type === 'load') {
+              loadMediaIntoHtmlGoogleCast(session, cmd);
+              return true;
+            }
+            var sres = session.sendMessage(HTML_CAST_CUSTOM_NS, cmd);
+            if (sres && sres.catch) sres.catch(function () {});
+            return true;
+          }
+          if (session && cmd.type === 'load') {
+            loadMediaIntoHtmlGoogleCast(session, cmd);
+            return true;
+          }
           var ms = session && session.getMediaSession ? session.getMediaSession() : null;
           if (ms && window.chrome && window.chrome.cast && window.chrome.cast.media) {
             if (cmd.type === 'play') {
@@ -5160,14 +5401,20 @@
     function syncHtmlCastTrack(song) {
       var payload = buildHtmlCastPayload(song);
       if (!payload) return;
-      if (htmlCastConn && htmlCastConn.state === 'connected') {
+      if (htmlTvCode && state.castMode === 'tv-code') {
+        ensureHtmlPlayableHttpUrl(payload).then(function (resolved) {
+          if (resolved && (resolved.videoId || (resolved.mediaUrl && /^https?:\/\//i.test(resolved.mediaUrl)))) {
+            sendHtmlTvRelayCommand(htmlTvCode, Object.assign({ type: 'load', artist: resolved.subtitle }, resolved));
+          }
+        });
+      } else if (htmlCastConn && htmlCastConn.state === 'connected') {
         try {
           htmlCastConn.send(JSON.stringify(Object.assign({ type: 'load' }, payload)));
         } catch (e) {}
       } else if (state.castMode === 'google-cast' && window.cast && window.cast.framework && window.cast.framework.CastContext) {
         try {
           var session = window.cast.framework.CastContext.getInstance().getCurrentSession();
-          if (session && payload.mediaUrl) loadMediaIntoHtmlGoogleCast(session, payload);
+          if (session) loadMediaIntoHtmlGoogleCast(session, payload);
         } catch (e) {}
       }
     }
@@ -5262,52 +5509,31 @@
     function requestHtmlCast(payload) {
       state.castError = null;
       htmlPendingCastPayload = payload || null;
-      var isHttpMedia = Boolean(payload && payload.mediaUrl && /^https?:\/\//i.test(payload.mediaUrl));
-      var isYt = Boolean(payload && payload.videoId);
+      var isYtVideo = Boolean(payload && payload.videoId);
+      var isBlobMedia = Boolean((payload && payload.blobUrl && payload.blobUrl.indexOf('blob:') === 0) || (mediaEl.currentSrc && mediaEl.currentSrc.indexOf('blob:') === 0));
 
-      // For YouTube videos, project directly via our app's own TV Receiver (NEVER redirect to YouTube!)
-      if (isYt) {
-        if (isPresentationApiAvailable()) {
-          return requestHtmlCastPresentation(payload);
-        }
-        if (htmlGCastReady && window.cast && window.cast.framework && window.cast.framework.CastContext) {
-          try {
-            var ctxYt = window.cast.framework.CastContext.getInstance();
-            state.castState = 'connecting';
-            updatePlayerUI();
-            ctxYt.requestSession().catch(function (err) {
-              state.castState = 'disconnected';
-              if (err !== 'cancel' && (!err || err.message !== 'cancel')) {
-                state.castError = 'Nenhuma TV compatível encontrada na mesma rede Wi-Fi.';
-              }
-              updatePlayerUI();
-              refreshOpenCastModal();
-            });
-            return true;
-          } catch (e) {}
-        }
-        if (!isHttpProtocol()) {
-          state.castError = 'No arquivo HTML aberto direto (file://), o navegador bloqueia a busca direta de Chromecast/TV para vídeos incorporados. Abra pela versão web (HTTP/HTTPS) no Chrome ou Edge na mesma rede Wi-Fi.';
-        } else {
-          state.castError = 'Seu navegador não suporta transmissão direta de vídeo incorporado. Use Google Chrome ou Microsoft Edge na mesma rede Wi-Fi.';
-        }
+      // CRITICAL: NEVER launch CC1AD845 ("Default Media Receiver") for YouTube videoIds unless a Custom CAF Receiver ID is configured!
+      if (isYtVideo && !htmlCustomCastAppId) {
+        state.castError = 'Para transmitir vídeos do YouTube direto no Chromecast sem código, configure VITE_CAST_RECEIVER_ID no servidor. Enquanto isso, use "Qualquer Smart TV por Código (/tv)" logo abaixo!';
         refreshOpenCastModal();
         return false;
       }
 
-      // For HTTP(S) direct media streams: Google Cast SDK (CC1AD845) first
-      if (isHttpMedia && htmlGCastReady && window.cast && window.cast.framework && window.cast.framework.CastContext) {
+      // FIRST: Google Cast SDK (Custom CAF Web Receiver for YouTube+local, or CC1AD845 for local/HTTP media)
+      if (htmlGCastReady && window.cast && window.cast.framework && window.cast.framework.CastContext && (payload && ((htmlCustomCastAppId && isYtVideo) || payload.mediaUrl || isBlobMedia))) {
         try {
           var ctx = window.cast.framework.CastContext.getInstance();
           state.castState = 'connecting';
           updatePlayerUI();
-          ctx.requestSession().then(function () {
-            var session = ctx.getCurrentSession();
-            if (session) loadMediaIntoHtmlGoogleCast(session, payload);
-          }).catch(function (err) {
+          if (isBlobMedia) {
+            ensureHtmlPlayableHttpUrl(payload).then(function (resolved) {
+              if (resolved && resolved.mediaUrl) htmlPendingCastPayload = resolved;
+            }).catch(function () {});
+          }
+          ctx.requestSession().catch(function (err) {
             state.castState = 'disconnected';
             if (err !== 'cancel' && (!err || err.message !== 'cancel')) {
-              state.castError = 'Nenhuma TV/Chromecast encontrada na mesma rede Wi-Fi.';
+              state.castError = 'Nenhuma TV com Chromecast respondeu na rede Wi-Fi. Se sua TV for Samsung, LG, Roku ou Fire TV, use "Qualquer Smart TV por Código" abaixo!';
             }
             updatePlayerUI();
             refreshOpenCastModal();
@@ -5316,26 +5542,7 @@
         } catch (e) {}
       }
 
-      // For local (<video> blob:) media: Remote Playback API synchronously preserves user gesture!
-      if (mediaEl.remote && typeof mediaEl.remote.prompt === 'function' && mediaEl.currentSrc) {
-        try {
-          mediaEl.disableRemotePlayback = false;
-          mediaEl.remote.prompt().catch(function (err) {
-            if (err && err.name === 'AbortError') return;
-            if (err && err.name === 'NotFoundError') {
-              state.castError = 'Nenhuma Smart TV ou Chromecast encontrado para este vídeo local. Confira se a TV está na mesma rede Wi-Fi.';
-            } else if (err && err.name === 'NotSupportedError') {
-              state.castError = 'Este formato de vídeo local exige espelhamento da tela (Smart View / Transmitir guia no Chrome/Edge).';
-            } else {
-              state.castError = 'Não foi possível abrir a busca de TV para este arquivo local.';
-            }
-            refreshOpenCastModal();
-          });
-          return true;
-        } catch (e) {}
-      }
-
-      // Apple AirPlay (Safari / iOS / macOS)
+      // SECOND: Apple AirPlay (Safari / iOS / macOS)
       if (typeof mediaEl.webkitShowPlaybackTargetPicker === 'function') {
         try {
           mediaEl.webkitShowPlaybackTargetPicker();
@@ -5343,21 +5550,55 @@
         } catch (e) {}
       }
 
-      // Presentation API fallback
+      // THIRD: Remote Playback API for HTTP(S) <video> streams (blob: URLs fail on Chrome!)
+      if (!isBlobMedia && mediaEl.remote && typeof mediaEl.remote.prompt === 'function' && mediaEl.currentSrc) {
+        try {
+          mediaEl.disableRemotePlayback = false;
+          mediaEl.remote.prompt().catch(function (err) {
+            if (err && err.name === 'AbortError') return;
+            if (err && (err.name === 'NotFoundError' || err.name === 'NotSupportedError')) {
+              state.castError = 'Nenhuma Smart TV encontrada automaticamente. Use "Qualquer Smart TV por Código" abaixo (Samsung, LG, Roku, Fire TV e Android TV)!';
+            } else {
+              state.castError = 'Não foi possível abrir a busca automática de TV. Use "Qualquer Smart TV por Código" abaixo.';
+            }
+            refreshOpenCastModal();
+          });
+          return true;
+        } catch (e) {}
+      }
+
+      // FOURTH: Presentation API fallback (secondary screen / Miracast / wired HDMI)
       if (isPresentationApiAvailable()) {
         return requestHtmlCastPresentation(payload);
       }
 
       if (!isHttpProtocol()) {
-        state.castError = 'Para transmitir arquivos locais direto daqui, verifique se há um vídeo em reprodução no Chrome/Edge ou Safari (AirPlay), ou use o espelhamento do sistema (Smart View).';
+        state.castError = 'No arquivo HTML local (file://), o navegador não permite buscar Chromecast/TV diretamente. Abra pelo endereço web do ListenMusic (HTTP/HTTPS) ou use o espelhamento nativo (Smart View / Transmitir guia).';
+      } else if (isBlobMedia) {
+        state.castError = 'Vídeos salvos localmente no aparelho não aparecem na busca automática de TV. Use Transmitir guia/tela no Chrome ou AirPlay (Safari).';
       } else {
-        state.castError = 'Nenhum recurso de transmissão direta disponível neste navegador. Use Chrome/Edge ou Safari (AirPlay) na mesma rede Wi-Fi.';
+        state.castError = 'Nenhum recurso de busca automática disponível neste navegador. Use "Qualquer Smart TV por Código" abaixo — funciona em todas as Smart TVs!';
       }
       refreshOpenCastModal();
       return false;
     }
 
     function disconnectHtmlCast() {
+      cleanupHtmlUploadedMedia();
+      if (htmlTvEs) {
+        try { htmlTvEs.close(); } catch (e) {}
+        htmlTvEs = null;
+      }
+      if (htmlTvCode) {
+        var oldCode = htmlTvCode;
+        htmlTvCode = null;
+        htmlTvUrl = null;
+        if (isHttpProtocol()) {
+          fetch('/api/tv/session/' + encodeURIComponent(oldCode) + '/close', { method: 'POST' }).catch(function () {});
+        }
+      }
+      htmlTvPairingStatus = 'idle';
+      htmlTvPairingError = null;
       if (htmlCastConn) {
         try {
           htmlCastConn.send(JSON.stringify({ type: 'stop' }));
@@ -5420,15 +5661,33 @@
 
       // Only inject Google Cast SDK over HTTP/HTTPS (avoids console errors on file://)
       if (isHttpProtocol()) {
+        fetch('/api/config/public').then(function (r) { return r.ok ? r.json() : null; }).then(function (cfg) {
+          var cid = cfg && cfg.cast_receiver_id ? String(cfg.cast_receiver_id).trim() : '';
+          if (/^[A-Fa-f0-9]{8}$/.test(cid)) {
+            htmlCustomCastAppId = cid.toUpperCase();
+            if (window.cast && window.cast.framework && window.cast.framework.CastContext && window.chrome && window.chrome.cast && htmlAppliedCastAppId !== htmlCustomCastAppId) {
+              try {
+                window.cast.framework.CastContext.getInstance().setOptions({
+                  receiverApplicationId: htmlCustomCastAppId,
+                  autoJoinPolicy: window.chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
+                });
+                htmlAppliedCastAppId = htmlCustomCastAppId;
+              } catch (e) {}
+            }
+            refreshOpenCastModal();
+          }
+        }).catch(function () {});
+
         function setupGCast() {
           try {
             if (!window.cast || !window.cast.framework || !window.cast.framework.CastContext || !window.chrome || !window.chrome.cast) return;
             var ctx = window.cast.framework.CastContext.getInstance();
-            var appId = (window.chrome.cast.media && window.chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID) || HTML_CAST_APP_ID;
+            var appId = htmlCustomCastAppId || (window.chrome.cast.media && window.chrome.cast.media.DEFAULT_MEDIA_RECEIVER_APP_ID) || HTML_CAST_APP_ID;
             ctx.setOptions({
               receiverApplicationId: appId,
               autoJoinPolicy: window.chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
             });
+            htmlAppliedCastAppId = appId;
             htmlGCastReady = true;
 
             function onCastStateChange(ev) {
@@ -5441,14 +5700,23 @@
                 var sess = ctx.getCurrentSession();
                 state.castDevice = (sess && sess.getCastDevice && sess.getCastDevice().friendlyName) || 'Chromecast / TV';
                 state.castError = null;
-                if (sess && htmlPendingCastPayload && htmlPendingCastPayload.mediaUrl) {
-                  loadMediaIntoHtmlGoogleCast(sess, htmlPendingCastPayload);
-                }
-                showToast('Conectado à TV: ' + state.castDevice, 'success');
+                loadMediaIntoHtmlGoogleCast(sess, htmlPendingCastPayload).then(function (loaded) {
+                  if (!loaded) {
+                    try { if (sess && sess.endSession) sess.endSession(true); } catch (e) {}
+                    state.castState = 'disconnected';
+                    state.castDevice = null;
+                    state.castMode = null;
+                    state.castError = 'Este vídeo não roda direto no Default Media Receiver do Chromecast. Use "Qualquer Smart TV por Código (/tv)" logo abaixo!';
+                  } else {
+                    showToast('Transmitindo para: ' + state.castDevice, 'success');
+                  }
+                  updatePlayerUI();
+                  refreshOpenCastModal();
+                });
               } else if (cs === CS.CONNECTING) {
                 state.castDiscovery = 'available';
                 state.castState = 'connecting';
-              } else if (cs === CS.DEVICES_AVAILABLE) {
+              } else if (cs === CS.NOT_CONNECTED) {
                 state.castDiscovery = 'available';
                 if (state.castMode === 'google-cast') {
                   state.castState = 'disconnected';
@@ -5565,16 +5833,53 @@
           '<button id="cast-disconnect-btn" type="button" class="btn-secondary-lg" style="border-color:rgba(239,68,68,0.35);color:#f87171;">Desconectar da TV</button>' +
         '</div>';
       } else {
-        html += '<div style="padding:16px;border-radius:16px;background:rgba(30,58,138,0.22);border:1px solid rgba(59,130,246,0.35);display:flex;flex-direction:column;gap:12px;">' +
-          '<div style="font-size:13px;font-weight:800;color:#fff;">Transmitir Direto pelo App</div>' +
-          '<div style="font-size:12px;color:var(--text-muted);line-height:1.45;">Procura Chromecast, Android TV, Samsung Smart TV, LG webOS e Apple TV na mesma rede Wi-Fi sem sair do ListenMusic.</div>' +
-          '<button id="cast-remote-btn" type="button" class="btn-primary-lg">' + svgIcon('cast', 18, '') + '<span>' + (state.castState === 'connecting' ? 'Buscando TVs...' : 'Buscar TV &amp; Transmitir') + '</span></button>' +
-        '</div>';
+        if (!isYt || htmlCustomCastAppId) {
+          html += '<div style="padding:16px;border-radius:16px;background:rgba(30,58,138,0.22);border:1px solid rgba(59,130,246,0.35);display:flex;flex-direction:column;gap:12px;">' +
+            '<div style="font-size:13px;font-weight:800;color:#fff;">Conectar &amp; Transmitir Direto (Sem Código)</div>' +
+            '<div style="font-size:12px;color:var(--text-muted);line-height:1.45;">' + (htmlCustomCastAppId ? 'Toque uma vez para transmitir YouTube e vídeos locais direto no Chromecast, Android TV ou Google TV — sem código e sem sair do app.' : 'Transmite vídeos e músicas locais diretamente na tela de <strong>Chromecast, Android TV, Google TV</strong> e <strong>Apple TV</strong> — sem código e sem travar na tela inicial.') + '</div>' +
+            '<button id="cast-remote-btn" type="button" class="btn-primary-lg">' + svgIcon('cast', 18, '') + '<span>' + (state.castState === 'connecting' ? 'Buscando TVs...' : 'Buscar TV &amp; Transmitir') + '</span></button>' +
+          '</div>';
+        }
+        if (isYt && !htmlCustomCastAppId) {
+          html += '<div style="padding:14px;border-radius:16px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.35);color:#dbeafe;font-size:12px;line-height:1.45;">' +
+            '<strong>Por que vídeos do YouTube não conectam sem código aqui?</strong> O receptor padrão gratuito do Chromecast (<em>Default Media Receiver</em>) só reproduz arquivos de vídeo diretos — se abrir YouTube nele, a TV congela. Este app já tem o receptor próprio pronto (<code>/tv-receiver.html?cast=1</code>): ao definir <code>VITE_CAST_RECEIVER_ID</code> no servidor, o YouTube transmite com <strong>1 toque e sem código</strong>. Enquanto isso, use o pareamento rápido abaixo!' +
+          '</div>';
+        }
+
+        if (isHttpProtocol()) {
+          var tvShortUrl = window.location.host + '/tv';
+          html += '<div style="padding:16px;border-radius:16px;background:rgba(6,78,59,0.18);border:1px solid rgba(16,185,129,0.35);display:flex;flex-direction:column;gap:10px;">' +
+            '<div style="font-size:13px;font-weight:800;color:#fff;">Qualquer Smart TV por Código</div>' +
+            '<div style="font-size:11px;color:var(--text-muted);line-height:1.45;">Funciona em <strong>Samsung, LG, Roku, Fire TV, Android TV e Xbox</strong> — mesmo quando o Chromecast não encontra a TV.</div>';
+          if (htmlTvPairingError) {
+            html += '<div style="padding:8px 10px;border-radius:10px;background:rgba(239,68,68,0.14);border:1px solid rgba(239,68,68,0.35);color:#fecaca;font-size:11px;">' + escapeHtml(htmlTvPairingError) + '</div>';
+          }
+          if (htmlTvCode) {
+            html += '<div style="padding:12px;border-radius:12px;background:rgba(0,0,0,0.45);border:1px solid rgba(16,185,129,0.3);text-align:center;">' +
+              '<div style="font-size:10px;font-weight:800;color:#34d399;text-transform:uppercase;letter-spacing:0.12em;">Abra na Smart TV:</div>' +
+              '<div style="font-size:12px;font-family:monospace;color:#e4e4e7;margin:4px 0;">' + escapeHtml(tvShortUrl) + '</div>' +
+              '<div style="font-size:26px;font-weight:900;letter-spacing:0.18em;color:#fff;margin:6px 0;">' + escapeHtml(htmlTvCode.slice(0, 3) + ' ' + htmlTvCode.slice(3)) + '</div>' +
+              '<div style="font-size:11px;color:#fbbf24;">Aguardando a TV conectar...</div>' +
+              '<div style="display:flex;gap:8px;margin-top:10px;">' +
+                '<button id="cast-tv-copy" type="button" class="btn-secondary-lg" style="flex:1;min-height:38px;font-size:12px;">Copiar link</button>' +
+                '<button id="cast-tv-cancel" type="button" class="btn-secondary-lg" style="min-height:38px;font-size:12px;padding:0 14px;">Cancelar</button>' +
+              '</div>' +
+            '</div>';
+          } else {
+            html += '<div style="display:flex;gap:8px;">' +
+              '<input id="cast-tv-code-input" type="text" inputmode="numeric" maxlength="7" placeholder="Código de 6 dígitos" style="flex:1;min-width:0;height:42px;padding:0 12px;border-radius:12px;background:rgba(0,0,0,0.5);border:1px solid var(--border-strong);color:#fff;font-family:monospace;letter-spacing:0.12em;font-size:14px;" />' +
+              '<button id="cast-tv-connect-btn" type="button" class="btn-primary-lg" style="width:auto;min-height:42px;padding:0 16px;background:linear-gradient(135deg,#059669,#10b981);font-size:12px;">Conectar</button>' +
+            '</div>' +
+            '<button id="cast-tv-gen-btn" type="button" class="btn-secondary-lg" style="min-height:40px;font-size:12px;color:#6ee7b7;border-color:rgba(16,185,129,0.3);">Gerar código / link para abrir na TV</button>' +
+            '<div style="font-size:10px;color:var(--text-dim);text-align:center;">No navegador da TV acesse <strong style="color:#d4d4d8;">' + escapeHtml(tvShortUrl) + '</strong></div>';
+          }
+          html += '</div>';
+        }
       }
 
       html += '<div style="display:grid;grid-template-columns:1fr;gap:10px;">';
       if (!isYt && canPres && state.castState !== 'connected') {
-        html += '<button id="cast-pres-btn" type="button" class="btn-secondary-lg">' + svgIcon('tv', 18, '') + '<span>Receptor TV (App)</span></button>';
+        html += '<button id="cast-pres-btn" type="button" class="btn-secondary-lg">' + svgIcon('tv', 18, '') + '<span>Segunda Tela (HDMI / Miracast)</span></button>';
       }
       if (canPip) {
         html += '<button id="cast-pip-btn" type="button" class="btn-secondary-lg">' + svgIcon('pip', 18, '') + '<span>Janela Flutuante (Picture-in-Picture)</span></button>';
@@ -5582,7 +5887,7 @@
       html += '</div>';
 
       html += '<div style="padding:14px;border-radius:16px;background:rgba(255,255,255,0.03);border:1px solid var(--border);font-size:12px;color:var(--text-muted);line-height:1.5;">' +
-        '<strong>Dicas para encontrar sua TV:</strong><br/>• Ligue a TV e conecte o celular/PC e a TV na mesma rede Wi-Fi (sem rede de convidados/VPN).<br/>• Para melhor detecção direta de Chromecast/Smart TV, use Google Chrome ou Microsoft Edge.<br/>• Vídeos locais do dispositivo também podem usar o espelhamento nativo (Smart View / Transmitir Tela).' +
+        '<strong>Por que minha TV pode não aparecer na busca?</strong><br/>• <strong>Samsung (Tizen), LG (webOS) e Roku</strong> não usam Google Cast — use o código de 6 dígitos (ou abra na versão web do app).<br/>• Na busca automática, TV e aparelho precisam estar no mesmo Wi-Fi (sem rede de convidados/VPN).<br/>• No iPhone/iPad use Safari (AirPlay) ou o código de 6 dígitos.' +
       '</div>';
 
       body.innerHTML = html;
@@ -5596,6 +5901,27 @@
       var rBtn = document.getElementById('cast-remote-btn');
       if (rBtn) rBtn.onclick = function () {
         requestHtmlCast(payload);
+      };
+      var tvGenBtn = document.getElementById('cast-tv-gen-btn');
+      if (tvGenBtn) tvGenBtn.onclick = function () {
+        startHtmlTvCode(payload);
+      };
+      var tvConnBtn = document.getElementById('cast-tv-connect-btn');
+      if (tvConnBtn) tvConnBtn.onclick = function () {
+        var inp = document.getElementById('cast-tv-code-input');
+        connectHtmlTvCode(inp ? inp.value : '', payload);
+      };
+      var tvCopyBtn = document.getElementById('cast-tv-copy');
+      if (tvCopyBtn) tvCopyBtn.onclick = function () {
+        if (htmlTvUrl && navigator.clipboard) {
+          navigator.clipboard.writeText(htmlTvUrl).then(function () {
+            showToast('Link da TV copiado!', 'success');
+          }).catch(function () {});
+        }
+      };
+      var tvCancelBtn = document.getElementById('cast-tv-cancel');
+      if (tvCancelBtn) tvCancelBtn.onclick = function () {
+        disconnectHtmlCast();
       };
       var presBtn = document.getElementById('cast-pres-btn');
       if (presBtn) presBtn.onclick = function () {
