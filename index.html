@@ -32,11 +32,20 @@
       }(window.location))
     </script>
     <!-- Google Cast SDK for TV and Chromecast streaming -->
+    <script>
+      window.__lmGCastAvailable = false;
+      window.__onGCastApiAvailable = function (isAvailable) {
+        window.__lmGCastAvailable = Boolean(isAvailable);
+        try {
+          window.dispatchEvent(new CustomEvent('lm-gcast-ready', { detail: { isAvailable: Boolean(isAvailable) } }));
+        } catch (e) {}
+      };
+    </script>
     <script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1" async></script>
-    <script type="module" crossorigin src="./assets/index-DptU53SQ.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/vendor-DTeRjWWq.js">
+    <script type="module" crossorigin src="./assets/index-4rPvdieV.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/vendor-BySlbp1g.js">
     <link rel="modulepreload" crossorigin href="./assets/firebase-BNl3QwzB.js">
-    <link rel="stylesheet" crossorigin href="./assets/index-BigLzmsa.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-DhzZCe-L.css">
   </head>
   <body class="bg-[#0a0a0a] text-zinc-100 select-none antialiased">
     <div id="root"></div>
